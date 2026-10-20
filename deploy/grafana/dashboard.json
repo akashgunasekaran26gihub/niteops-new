@@ -1,0 +1,323 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": "-- Grafana --",
+        "enable": true,
+        "hide": true,
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "title": "Endpoint Executive Status & Telemetry Freshness",
+      "type": "row"
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [
+            { "options": { "0": { "color": "red", "text": "DOWN" }, "1": { "color": "green", "text": "UP & HEALTHY" } }, "type": "value" }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.0.0",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_monitor_agent_up",
+          "legendFormat": "{{host}} Agent",
+          "refId": "A"
+        }
+      ],
+      "title": "Agent Health Status",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [
+            { "options": { "0": { "color": "blue", "text": "NO SESSION" }, "1": { "color": "purple", "text": "ACTIVE SESSION" }, "2": { "color": "orange", "text": "UNKNOWN STATE" } }, "type": "value" }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "purple", "value": 1 },
+              { "color": "orange", "value": 2 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "title": "UltraViewer Session State",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_ultraviewer_session_active",
+          "legendFormat": "{{host}} Session",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 180 },
+              { "color": "red", "value": 300 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "title": "Current Endpoint Idle Duration",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_endpoint_idle_seconds",
+          "legendFormat": "{{host}} Idle",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [
+            { "options": { "0": { "color": "green", "text": "NORMAL" }, "1": { "color": "red", "text": "ALERT FIRING" } }, "type": "value" }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+      "id": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "title": "Active Session Idle Alert",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_alert_idle_during_session_firing",
+          "legendFormat": "{{host}} Alert Status",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "id": 101,
+      "title": "Session Activity & Idle Correlation Timeline",
+      "type": "row"
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 15
+          },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "id": 5,
+      "title": "Endpoint Idle Seconds vs Configured Threshold",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_endpoint_idle_seconds",
+          "legendFormat": "{{host}} Idle Time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 20
+          },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "id": 6,
+      "title": "Active Remote Session Duration",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_ultraviewer_session_duration_seconds",
+          "legendFormat": "{{host}} Session Duration",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "id": 102,
+      "title": "System Resources & Host Performance",
+      "type": "row"
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line" },
+          "unit": "bytes"
+        }
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 15 },
+      "id": 7,
+      "title": "Physical Memory (Available vs Used)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_system_memory_available_bytes",
+          "legendFormat": "{{host}} Available Memory",
+          "refId": "A"
+        },
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_system_memory_used_bytes",
+          "legendFormat": "{{host}} Process Memory",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {"type":"prometheus"},
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line" },
+          "unit": "bytes"
+        }
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 15 },
+      "id": 8,
+      "title": "Disk Free Space (Primary Drive)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": {"type":"prometheus"},
+          "expr": "nitechspark_system_disk_free_bytes",
+          "legendFormat": "{{host}} Disk Free",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["partum-solutions", "windows-monitoring", "ultraviewer", "idle-tracking"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "datasource": {"type":"prometheus"},
+        "definition": "label_values(nitechspark_monitor_agent_up, host)",
+        "hide": 0,
+        "includeAll": true,
+        "multi": true,
+        "name": "host",
+        "query": { "query": "label_values(nitechspark_monitor_agent_up, host)", "refId": "StandardVariableQuery" },
+        "refresh": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-3h", "to": "now" },
+  "timepicker": { "refresh_intervals": ["5s", "10s", "30s", "1m", "5m"] },
+  "timezone": "browser",
+  "title": "Partum Solutions - Windows Idle & UltraViewer Session Monitoring",
+  "uid": "partum-ultraviewer-monitor",
+  "version": 1
+}
+
+
