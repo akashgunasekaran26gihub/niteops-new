@@ -1,0 +1,20 @@
+{
+  "_notice": "DO NOT MODIFY THIS FILE. Any modification invalidates cryptographic signature.",
+  "license_data": {
+    "client_name": "Partum Softwares",
+    "client_id": "PARTUM-SOFTWARES-001",
+    "vendor": "NitechSpark Technologies",
+    "issued_at_utc": "2026-10-22T06:51:48Z",
+    "expires_at_utc": "2027-10-22T06:51:48Z",
+    "valid_days": 365,
+    "max_workstations": 50,
+    "features": [
+      "endpoint_idle_monitoring",
+      "ultraviewer_session_tracking",
+      "prometheus_http_service_discovery",
+      "dynamic_network_reconnection",
+      "security_alerts"
+    ]
+  },
+  "signature_base64": "YavHQ5iQcEGl6KigqB8BzNx7cWFcU8cQStaFEyzHS2rfuK+tQezxh5BUAvGOZm3wGpdqNI2+Wgai1UZS+lcdWR8HAPAvN8Vf8N+tR1xiJvj2q3ej/h8SDfbEZ/1DIMZajgUwdLqI4UKRG8wT1N0A953LkJ5GSGZK44S6ws1MVjgLizjr8d5cH1Tb3lUjPbB/vWH6dBUeSzorBaCZP1Nx4MIcw4Z7lFXxUNvv5m4FZbwSjw0NCgg/Tvbg7Sjjhgecbu+i5o/bwq+MSoeN5ck3lKMdLa4fkLnKb5d2rwhHZ9CQ8PmeKK5/r3PqSymVjz3xynNBnLs9w+cS+BSP7VbsL/U2ceK6X/0AnXy63PsraQCqKe8Y3obKSYHtCdI5TOVDURiBdj3lpT6LE90MLw4qY9/IA7wQztu+wpV2TI8To9qhnsrSInsr4lmtg3JVhHj2tvBP+00h/tRTJpIAyFYE/LMhlm4KGulMI3/HRtgJbnQJ14o0YvMut4+swyvuycuoR2nES5z96wno8kskazWzXT7YwxjY36iI7ZjNwP1RPtNifgj6i9AWRRW560sNMjvQbPoXNLw90SLrKYUiaVg1QfH5emiqPtVQnTD4fvxJS776LLBFDniy7tD+eCKw2aWgriYVIoUeGNGwTAAfg2Ow0YeZ8QvuuzGY7S4SWqBqf8s="
+}

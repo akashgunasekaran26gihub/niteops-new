@@ -62,4 +62,26 @@ public class AgentOptions
     /// Whether to enforce strict IP allowlisting on HTTP endpoints. Default: true.
     /// </summary>
     public bool EnforceIpAllowlist { get; set; } = true;
+
+    /// <summary>
+    /// Whether the agent automatically registers its current IP address with the central discovery server.
+    /// </summary>
+    public bool AutoRegistrationEnabled { get; set; } = false;
+
+    /// <summary>
+    /// HTTP endpoint URL of the central Discovery Hub for dynamic registration.
+    /// Example: "http://10.200.100.189:8088/api/register"
+    /// </summary>
+    public string DiscoveryServerUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Prometheus scrape job name to advertise in HTTP service discovery targets.
+    /// Default: "partum_windows_laptop"
+    /// </summary>
+    public string DiscoveryJobName { get; set; } = "partum_windows_laptop";
+
+    /// <summary>
+    /// Interval in seconds between periodic registration heartbeats. Default: 60 seconds.
+    /// </summary>
+    public int HeartbeatIntervalSeconds { get; set; } = 60;
 }

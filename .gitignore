@@ -29,3 +29,12 @@ reports/
 # Keep deploy/publish if prebuilt binaries are included in repo
 # If you want to exclude compiled publish binaries, uncomment the line below:
 # deploy/publish/
+
+# Node.js / Web Artifacts
+**/node_modules/
+**/dist/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class

@@ -39,8 +39,9 @@ builder.Services.AddSingleton<AlertLogicEvaluator>();
 builder.Services.AddSingleton<PrometheusMetricsRegistry>();
 builder.Services.AddSingleton<PrometheusHttpServer>();
 
-// Register Worker
+// Register Worker and Background Services
 builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<AutoRegistrationService>();
 
 var host = builder.Build();
 host.Run();
