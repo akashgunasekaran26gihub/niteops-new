@@ -49,8 +49,19 @@ const DEFAULT_POLICY = {
   pingTargets: '8.8.8.8'
 };
 
-export default function LiveFleetDlpPanel({ isReadOnly = false, scopedClient = null }) {
-  const [endpoints, setEndpoints] = useState(() => {
+export default function LiveFleetDlpPanel({
+  isReadOnly = false,
+  scopedClient = null,
+  endpoints: propEndpoints,
+  setEndpoints: propSetEndpoints,
+  policy: propPolicy,
+  setPolicy: propSetPolicy,
+  telemetryMap: propTelemetryMap,
+  setTelemetryMap: propSetTelemetryMap,
+  incidents: propIncidents,
+  setIncidents: propSetIncidents
+}) {
+  const [internalEndpoints, setInternalEndpoints] = useState(() => {
     try {
       const saved = localStorage.getItem('nsk_endpoints_v2');
       return saved ? JSON.parse(saved) : DEFAULT_ENDPOINTS;
@@ -58,8 +69,10 @@ export default function LiveFleetDlpPanel({ isReadOnly = false, scopedClient = n
       return DEFAULT_ENDPOINTS;
     }
   });
+  const endpoints = propEndpoints || internalEndpoints;
+  const setEndpoints = propSetEndpoints || setInternalEndpoints;
 
-  const [policy, setPolicy] = useState(() => {
+  const [internalPolicy, setInternalPolicy] = useState(() => {
     try {
       const saved = localStorage.getItem('nsk_dlp_policy_v2');
       return saved ? JSON.parse(saved) : DEFAULT_POLICY;
@@ -67,9 +80,16 @@ export default function LiveFleetDlpPanel({ isReadOnly = false, scopedClient = n
       return DEFAULT_POLICY;
     }
   });
+  const policy = propPolicy || internalPolicy;
+  const setPolicy = propSetPolicy || setInternalPolicy;
 
-  const [telemetryMap, setTelemetryMap] = useState({});
-  const [incidents, setIncidents] = useState([]);
+  const [internalTelemetryMap, setInternalTelemetryMap] = useState({});
+  const telemetryMap = propTelemetryMap || internalTelemetryMap;
+  const setTelemetryMap = propSetTelemetryMap || setInternalTelemetryMap;
+
+  const [internalIncidents, setInternalIncidents] = useState([]);
+  const incidents = propIncidents || internalIncidents;
+  const setIncidents = propSetIncidents || setInternalIncidents;
   const [isPolling, setIsPolling] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [newLabel, setNewLabel] = useState('');
