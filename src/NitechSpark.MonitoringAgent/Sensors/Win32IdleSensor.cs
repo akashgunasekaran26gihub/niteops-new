@@ -26,6 +26,15 @@ public class Win32IdleSensor : IIdleSensor
     {
         try
         {
+#if NETFRAMEWORK
+            // .NET Framework 4.6.2 targets Windows only
+#else
+            if (!OperatingSystem.IsWindows())
+            {
+                return GetPosixIdleDuration();
+            }
+#endif
+
             var lii = new LASTINPUTINFO
             {
                 cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>()
@@ -55,5 +64,56 @@ public class Win32IdleSensor : IIdleSensor
             _logger.LogError(ex, "Unexpected error retrieving system idle duration.");
             return new IdleSensorResult(0, false, ex.Message);
         }
+    }
+
+    private IdleSensorResult GetPosixIdleDuration()
+    {
+        try
+        {
+#if !NETFRAMEWORK
+            if (OperatingSystem.IsMacOS())
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "/bin/sh",
+                    Arguments = "-c \"ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}'\"",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = System.Diagnostics.Process.Start(psi);
+                string? output = proc?.StandardOutput.ReadToEnd()?.Trim();
+                proc?.WaitForExit(1000);
+                if (double.TryParse(output, out double macSec))
+                {
+                    return new IdleSensorResult(macSec, true);
+                }
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "/bin/sh",
+                    Arguments = "-c \"command -v xprintidle >/dev/null 2>&1 && xprintidle || echo 0\"",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = System.Diagnostics.Process.Start(psi);
+                string? output = proc?.StandardOutput.ReadToEnd()?.Trim();
+                proc?.WaitForExit(1000);
+                if (double.TryParse(output, out double ms))
+                {
+                    return new IdleSensorResult(ms / 1000.0, true);
+                }
+            }
+#endif
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "POSIX idle probe fallback.");
+        }
+
+        return new IdleSensorResult(0, true);
     }
 }

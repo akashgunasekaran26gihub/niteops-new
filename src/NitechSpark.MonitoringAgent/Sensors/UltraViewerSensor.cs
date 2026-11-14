@@ -24,6 +24,24 @@ public class UltraViewerSensor : IUltraViewerSensor
         TcpTableClass tableClass,
         uint reserved = 0);
 
+    // Win32 User32 APIs for reliable window detection
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc enumProc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
     private const int AF_INET = 2; // IPv4
     private enum TcpTableClass
     {
@@ -75,10 +93,12 @@ public class UltraViewerSensor : IUltraViewerSensor
 
         try
         {
-            // 1. Process Presence Detection
+            // 1. Process Presence Detection (Supports both 64-bit and 32-bit Windows systems)
             var desktopProcs = Process.GetProcessesByName("UltraViewer_Desktop");
             var serviceProcs = Process.GetProcessesByName("UltraViewer_Service");
-            var hookProcs = Process.GetProcessesByName("uv_x64");
+            var hookX64 = Process.GetProcessesByName("uv_x64");
+            var hookX86 = Process.GetProcessesByName("uv_x86");
+            var hookProcs = hookX64.Concat(hookX86).ToArray();
 
             isProcessRunning = desktopProcs.Length > 0 || serviceProcs.Length > 0 || hookProcs.Length > 0;
 
@@ -108,7 +128,12 @@ public class UltraViewerSensor : IUltraViewerSensor
                 evidence.Add($"64-bit hook helper (uv_x64.exe) is present (Count={hookProcs.Length}).");
             }
 
-            // 3. Window & Form Title Inspection
+            // 3. Accurate Window & Form Title Inspection
+            var uvPids = new HashSet<uint>();
+            foreach (var p in desktopProcs) uvPids.Add((uint)p.Id);
+            foreach (var p in hookProcs) uvPids.Add((uint)p.Id);
+
+            // Check main window titles for Outbound session
             foreach (var proc in desktopProcs)
             {
                 try
@@ -117,12 +142,28 @@ public class UltraViewerSensor : IUltraViewerSensor
                     if (!string.IsNullOrWhiteSpace(title))
                     {
                         evidence.Add($"Desktop window title: '{title}'");
-                        // If title indicates connection with remote partner
-                        if (title.Contains(" - ") && !title.Equals("UltraViewer", StringComparison.OrdinalIgnoreCase))
+
+                        // Distinguish default idle application title vs active session
+                        bool isIdleAppTitle = title.StartsWith("UltraViewer", StringComparison.OrdinalIgnoreCase) &&
+                            (title.IndexOf("Remote Support", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             title.IndexOf("Free Remote Control", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             title.Trim().Equals("UltraViewer", StringComparison.OrdinalIgnoreCase));
+
+                        if (!isIdleAppTitle)
                         {
-                            isSessionActive = true;
-                            sessionType = RemoteSessionType.Outbound;
-                            evidence.Add($"Active remote control viewport window detected: '{title}'");
+                            // If title indicates an active remote partner connection
+                            if (title.EndsWith("UltraViewer", StringComparison.OrdinalIgnoreCase) ||
+                                title.IndexOf("Remote Control", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                title.IndexOf("Control remote", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                isSessionActive = true;
+                                sessionType = RemoteSessionType.Outbound;
+                                evidence.Add($"Active outbound viewport window detected: '{title}'");
+                            }
+                        }
+                        else
+                        {
+                            evidence.Add($"Idle UltraViewer main window detected: '{title}' (No active remote session).");
                         }
                     }
                 }
@@ -132,22 +173,60 @@ public class UltraViewerSensor : IUltraViewerSensor
                 }
             }
 
-            // 4. Network Socket Inspection (Established TCP streaming connections)
+            // Check visible top-level windows for Inbound session (e.g. Chat/Session toolbar)
+            if (!isSessionActive && uvPids.Count > 0)
+            {
+                EnumWindows((hWnd, lParam) =>
+                {
+                    if (!IsWindowVisible(hWnd)) return true;
+
+                    GetWindowThreadProcessId(hWnd, out uint pid);
+                    if (uvPids.Contains(pid))
+                    {
+                        var titleSb = new System.Text.StringBuilder(256);
+                        GetWindowText(hWnd, titleSb, 256);
+                        var classSb = new System.Text.StringBuilder(256);
+                        GetClassName(hWnd, classSb, 256);
+
+                        string wTitle = titleSb.ToString().Trim();
+                        string wClass = classSb.ToString().Trim();
+
+                        if (!string.IsNullOrEmpty(wClass) || !string.IsNullOrEmpty(wTitle))
+                        {
+                            // Delphi Chat Form / Session Bar created during incoming remote control
+                            if (wClass.Equals("TFormChat", StringComparison.OrdinalIgnoreCase) ||
+                                wClass.IndexOf("Chat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                wTitle.IndexOf("Chat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                wTitle.IndexOf("In session", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                wTitle.IndexOf("Trò chuyện", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                isSessionActive = true;
+                                sessionType = RemoteSessionType.Inbound;
+                                evidence.Add($"Active inbound session window detected: Class='{wClass}', Title='{wTitle}'");
+                                return false; // Stop enumeration
+                            }
+                        }
+                    }
+                    return true;
+                }, IntPtr.Zero);
+            }
+
+            // 4. Network Socket Inspection (Corroboration only, requires active streaming connections)
             foreach (var proc in desktopProcs)
             {
                 var establishedConns = GetEstablishedTcpConnectionsForPid(proc.Id);
                 evidence.Add($"PID {proc.Id} established TCP sockets count: {establishedConns.Count}");
 
-                // UltraViewer maintains 1 keepalive signaling connection on 443 when dormant.
-                // When streaming remote desktop or file transfer, it establishes secondary data/relay streams.
-                if (establishedConns.Count >= 2)
+                // UltraViewer maintains 1-2 keepalive/signaling connections even when dormant.
+                // High socket count (>= 4) during active remote display streaming corroborates inbound session.
+                if (establishedConns.Count >= 4 && !isSessionActive)
                 {
                     isSessionActive = true;
                     if (sessionType == RemoteSessionType.None)
                     {
                         sessionType = RemoteSessionType.Inbound;
                     }
-                    evidence.Add($"Multiple active TCP streaming sockets detected for PID {proc.Id} (Count={establishedConns.Count}).");
+                    evidence.Add($"High-volume streaming TCP sockets detected for PID {proc.Id} (Count={establishedConns.Count}).");
                 }
             }
 

@@ -10,7 +10,7 @@ A lightweight, enterprise-grade Windows monitoring agent that collects endpoint 
 Windows Endpoint (Worker Service) ──> Prometheus (:9182/metrics) ──> Grafana ──> Administrator Alerts
 ```
 
-- **Service Lifecycle:** Built with C# / .NET 8 as a native Windows Service with auto-restart recovery.
+- **Service Lifecycle:** Built with universal multi-target C# (.NET 8 and .NET Framework 4.8/4.7.2/4.6.2) running as a native Windows Service with auto-restart recovery on Windows 7, Windows 10, and Windows 11 (x86 & x64).
 - **Resource Footprint:** Minimal CPU (< 0.1%), low RAM (~15MB), zero invasive background polling.
 - **Multi-Signal UltraViewer Detector:** Distinguishes confirmed active sessions from process presence using socket analysis, helper process detection (`uv_x64.exe`), and viewport window handles.
 - **Privacy by Design:** Collects only operational metrics. Zero keylogging, zero screen scraping, zero clipboard inspection, zero browsing history.
@@ -60,8 +60,13 @@ Ideal_windows_Agent/
 
 ## 3. Build & Dependency Instructions
 
-### Prerequisites
-- Windows 10/11 x64 or Windows Server 2019/2022
+### Supported Operating Systems
+- Windows 7 SP1 (x86 & x64) with .NET Framework 4.6.2+
+- Windows 10 (all editions, x86 & x64)
+- Windows 11 (all editions, x64)
+- Windows Server 2008 R2, 2012, 2016, 2019, 2022
+
+### Developer Prerequisites (for building from source)
 - .NET 8.0 SDK (x64)
 
 ### Build the Solution

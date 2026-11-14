@@ -127,3 +127,112 @@ export function downloadLicenseFile(licenseObject, filename = "license.lic") {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+/**
+ * 1-Click Pre-Licensed Client Bundle Generator
+ * Loads the base SentriGrid-Agent-Installer.zip, injects the client's cryptographically
+ * signed RSA-4096 license.lic directly into the zip package, and triggers an immediate download.
+ */
+export async function downloadPreLicensedClientBundle(client, showToast = null) {
+  if (showToast) showToast(`Preparing pre-licensed installer for ${client.name}...`);
+  
+  if (!window.JSZip) {
+    throw new Error('JSZip library is loading. Please wait a moment and try again.');
+  }
+
+  // 1. Fetch base installer zip
+  const zipRes = await fetch('/SentriGrid-Agent-Installer.zip');
+  if (!zipRes.ok) {
+    throw new Error(`Failed to load base installer package: HTTP ${zipRes.status}`);
+  }
+  const zipArrayBuffer = await zipRes.arrayBuffer();
+
+  // 2. Generate signed license payload for this client
+  const modules = client.enabledModules || ['sparklock_core'];
+  const features = [
+    'endpoint_idle_monitoring',
+    'ultraviewer_session_tracking',
+    'hardware_telemetry',
+    'prometheus_http_service_discovery'
+  ];
+  if (modules.includes('sparklock_dlp_guard')) {
+    features.push(
+      'remote_clipboard_lockdown',
+      'corporate_wallpaper_policy',
+      'usb_peripheral_restriction',
+      'screen_capture_protection'
+    );
+  }
+  if (modules.includes('sparklock_netpulse')) {
+    features.push(
+      'icmp_tcp_ping_latency',
+      'packet_loss_jitter_tracking',
+      'interface_throughput_telemetry'
+    );
+  }
+
+  const start = client.startDate || new Date().toISOString().split('T')[0];
+  const end = client.endDate || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().split('T')[0];
+  const d1 = new Date(start);
+  const d2 = new Date(end);
+  const validDays = Math.max(1, Math.ceil((d2 - d1) / (1000 * 60 * 60 * 24)));
+
+  const payload = {
+    product: 'SentriGrid™ Enterprise',
+    vendor: 'NSK Groups — NitechSpark Division',
+    license_tier: 'enterprise',
+    client_name: client.name,
+    client_id: client.id,
+    issued_at_utc: `${start}T00:00:00Z`,
+    expires_at_utc: `${end}T23:59:59Z`,
+    valid_days: validDays,
+    max_endpoints: Number(client.maxWorkstations || 50),
+    modules,
+    features
+  };
+
+  const signedLicenseObj = await signLicense(payload);
+  const licenseJson = JSON.stringify(signedLicenseObj, null, 2);
+
+  // 3. Load base installer into JSZip and inject custom license
+  const zip = new window.JSZip();
+  await zip.loadAsync(zipArrayBuffer);
+  zip.file('license.lic', licenseJson);
+  zip.file('agent/license.lic', licenseJson);
+
+  // Customize DiscoveryJobName in appsettings.json for this tenant
+  try {
+    const existingConfig = zip.file('appsettings.json');
+    if (existingConfig) {
+      const configText = await existingConfig.async('string');
+      const configObj = JSON.parse(configText);
+      if (configObj.MonitoringAgent) {
+        configObj.MonitoringAgent.DiscoveryJobName = `${client.id.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}_agent`;
+      }
+      const updatedConfigJson = JSON.stringify(configObj, null, 2);
+      zip.file('appsettings.json', updatedConfigJson);
+      zip.file('agent/appsettings.json', updatedConfigJson);
+    }
+  } catch (e) {
+    console.warn('Could not customize appsettings.json in bundle:', e);
+  }
+
+  // 4. Generate custom zip blob
+  const customBlob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 }
+  });
+
+  // 5. Trigger download
+  const downloadUrl = URL.createObjectURL(customBlob);
+  const a = document.createElement('a');
+  a.href = downloadUrl;
+  a.download = `SentriGrid-Agent-Installer-${client.id}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(downloadUrl);
+
+  if (showToast) showToast(`Downloaded pre-licensed bundle for ${client.name}!`);
+}

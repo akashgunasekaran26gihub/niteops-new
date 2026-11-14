@@ -33,6 +33,7 @@ reports/
 # Node.js / Web Artifacts
 **/node_modules/
 **/dist/
+.history/
 
 # Python Cache
 __pycache__/

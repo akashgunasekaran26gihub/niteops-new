@@ -8,7 +8,7 @@ This guide provides diagnostic procedures and resolution steps for common issues
 
 | Symptom | Likely Cause | Verification Command | Resolution |
 | :--- | :--- | :--- | :--- |
-| **Service fails to start** | Missing .NET 8 Runtime or corrupted `appsettings.json` | `Get-EventLog -LogName Application -Source "NitechSparkMonitoringAgent"` | Verify .NET 8 runtime is installed. Validate JSON syntax in `appsettings.json`. |
+| **Service fails to start** | Missing .NET Framework 4.6.2+ / .NET 8 Runtime or corrupted `appsettings.json` | `Get-EventLog -LogName Application -Source "NitechSparkMonitoringAgent"` | Verify .NET Framework 4.6.2+ (on Win 7) or .NET runtime is installed. Validate JSON syntax in `appsettings.json`. |
 | **Scrape returns HTTP 403** | Scraper IP not included in `AllowedSubnets` | Inspect Agent logs for `Blocked unauthorized metrics scrape attempt from <IP>` | Add monitoring server's IP/subnet to `AllowedSubnets` in `appsettings.json`. |
 | **Port 9182 connection refused** | Service stopped or Windows Firewall blocking | `Test-NetConnection -ComputerName <host> -Port 9182` | Ensure firewall rule `Partum_MonitoringAgent_Prometheus_9182` is enabled. |
 | **Session State reads 2 (Unknown)** | Antivirus/EDR blocking Win32 IP helper API | Review `nitechspark_session_detection_status` metric | Ensure EDR permits non-invasive `GetExtendedTcpTable` IP helper queries. |

@@ -108,14 +108,24 @@ class DiscoveryHandler(BaseHTTPRequestHandler):
                     print(f"[DiscoveryHub] JSON decode warning: {e}", flush=True)
                     data = {}
 
-            # Resilient key lookup (handles camelCase, PascalCase, or fallback to client IP)
-            host = (
+            # Resilient key lookup (handles camelCase, PascalCase, or fallback to client IP/DNS)
+            raw_host = (
                 data.get("host") or data.get("Host") or 
                 data.get("hostname") or data.get("Hostname") or 
                 data.get("machine") or data.get("Machine") or
-                data.get("computerName") or data.get("ComputerName") or
-                f"workstation-{self.client_address[0].replace('.', '-')}"
-            )
+                data.get("computerName") or data.get("ComputerName") or ""
+            ).strip()
+
+            if raw_host:
+                host = raw_host
+            else:
+                # Attempt Reverse DNS to resolve real Windows Computer Name
+                try:
+                    import socket
+                    resolved_dns = socket.gethostbyaddr(self.client_address[0])[0].split('.')[0]
+                    host = resolved_dns.upper() if resolved_dns else f"workstation-{self.client_address[0].replace('.', '-')}"
+                except Exception:
+                    host = f"workstation-{self.client_address[0].replace('.', '-')}"
             ip = (
                 data.get("ip") or data.get("Ip") or 
                 data.get("ip_address") or data.get("IpAddress") or 

@@ -1,20 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, 
-  KeyRound, 
-  Users, 
-  Server, 
-  Activity, 
-  Download, 
-  Copy, 
-  Check, 
-  Plus, 
-  RefreshCw, 
-  Clock, 
-  AlertTriangle, 
-  Laptop, 
+import {
+  ShieldCheck,
+  KeyRound,
+  Users,
+  Server,
+  Activity,
+  Download,
+  Copy,
+  Check,
+  Plus,
+  RefreshCw,
+  Clock,
+  AlertTriangle,
+  Laptop,
   Lock,
   Unlock,
+  Eye,
   EyeOff,
   Calendar,
   LogOut,
@@ -22,140 +23,586 @@ import {
   Shield,
   Layers,
   Network,
-  Cpu,
   Boxes,
-  Code2,
   CheckCircle2,
-  Sparkles,
   ExternalLink,
   Terminal,
-  FileCheck,
-  Radio,
-  HardDrive,
-  Info
+  Crown,
+  UserCheck,
+  Building2,
+  X,
+  BarChart3,
+  FileJson,
+  Radio
 } from 'lucide-react';
 import BrandLogo from './components/BrandLogo';
-import { signLicense, downloadLicenseFile } from './services/cryptoService';
+import LiveFleetDlpPanel from './components/LiveFleetDlpPanel';
+import UserManagementPanel from './components/UserManagementPanel';
+import WorkstationMonitoringPanel from './components/WorkstationMonitoringPanel';
+import { signLicense, downloadLicenseFile, downloadPreLicensedClientBundle } from './services/cryptoService';
 
-// Default Master Password
 const DEFAULT_MASTER_PASSWORD = "NitechSpark@2026#SecureAdmin";
+const OPERATOR_USER = "operator";
+const OPERATOR_PASS = "Operator@NSK2026";
+
+const getTodayStr = () => new Date().toISOString().split('T')[0];
+
+const addMonths = (dateStr, months) => {
+  const d = new Date(dateStr);
+  d.setMonth(d.getMonth() + months);
+  return d.toISOString().split('T')[0];
+};
+
+const calcDaysBetween = (startStr, endStr) => {
+  if (!startStr || !endStr) return 365;
+  const s = new Date(startStr);
+  const e = new Date(endStr);
+  const diff = Math.ceil((e - s) / (1000 * 60 * 60 * 24));
+  return diff > 0 ? diff : 1;
+};
+
+const generateRandomPassword = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  let res = "NSK@";
+  for (let i = 0; i < 6; i++) {
+    res += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return res;
+};
+
+const INITIAL_CLIENTS = [
+  {
+    id: "NITEOPS-DEMO-001",
+    name: "Enterprise Fleet Client",
+    clientPassword: "Client@NSK2026",
+    startDate: "2026-10-22",
+    endDate: "2027-10-22",
+    validDays: 365,
+    maxWorkstations: 50,
+    serverIp: "10.252.1.189",
+    discoveryPort: 8088,
+    prometheusPort: 9090,
+    grafanaPort: 3000,
+    status: "active",
+    networkType: "Office LAN (10.252.1.x)",
+    installerUrl: "/NiteOps-Agent-Installer.zip",
+    enabledModules: ["sparklock_core", "sparklock_dlp_guard", "sparklock_netpulse"]
+  },
+  {
+    id: "NSK-GROUPS-001",
+    name: "NSK Groups",
+    clientPassword: "NSK@Groups2026",
+    startDate: "2026-11-12",
+    endDate: "2027-11-12",
+    validDays: 365,
+    maxWorkstations: 100,
+    serverIp: "10.252.1.189",
+    discoveryPort: 8088,
+    prometheusPort: 9090,
+    grafanaPort: 3000,
+    status: "active",
+    networkType: "All OS (Windows · Linux · macOS)",
+    installerUrl: "/NiteOps-Agent-Installer.zip",
+    enabledModules: ["sparklock_core", "sparklock_dlp_guard", "sparklock_netpulse"]
+  }
+];
+
+const INITIAL_MODULES = [
+  {
+    id: "sparklock_core",
+    name: "NiteOps™ Workstation & Remote Monitor",
+    shortName: "NiteOps™ Core",
+    theme: "green",
+    colorHex: "#10b981",
+    defaultPort: 9182,
+    job: "sparklock_windows_endpoint",
+    category: "Endpoint & Remote Telemetry",
+    version: "2.1.0-net462",
+    statusBadge: "● Production Active",
+    isProduction: true,
+    description:
+      "Real-time idle detection, UltraViewer/AnyDesk session tracking, CPU/RAM/Disk telemetry via Win32 API. Windows 7 SP1+ compatible.",
+    features: [
+      "Win32 Idle Sensor",
+      "UltraViewer Multi-Signal Tracking",
+      "Hardware Performance Counters",
+      "Auto LAN Registration (:8088)",
+      "Windows 7 SP1 Compatible (net462)"
+    ]
+  },
+  {
+    id: "sparklock_dlp_guard",
+    name: "NiteOps™ DLP Guard",
+    shortName: "DLP Guard",
+    theme: "blue",
+    colorHex: "#3b82f6",
+    defaultPort: 9185,
+    job: "sparklock_dlp_guard",
+    category: "Data Loss Prevention & Policy",
+    version: "2.1.0-net462",
+    statusBadge: "● Active Enforcing",
+    isProduction: true,
+    description:
+      "Clipboard lockdown during active remote sessions, web domain & URL blocking via hosts engine, remote file transfer protection, USB restriction, screen capture protection.",
+    features: [
+      "Active Session Clipboard Lockdown",
+      "Web Domain & URL Restriction Engine",
+      "Remote File Transfer & Chat Blocker",
+      "USB Mass Storage Restriction",
+      "Screen Capture Tool Detection"
+    ]
+  },
+  {
+    id: "sparklock_netpulse",
+    name: "NiteOps™ NetPulse",
+    shortName: "NetPulse",
+    theme: "violet",
+    colorHex: "#8b5cf6",
+    defaultPort: 9183,
+    job: "sparklock_netpulse",
+    category: "Network Intelligence",
+    version: "2.1.0-net462",
+    statusBadge: "● Active Monitoring",
+    isProduction: true,
+    description:
+      "Gateway latency monitoring, ICMP/TCP ping, socket telemetry, network interface throughput across LAN segments.",
+    features: [
+      "ICMP/TCP Ping Latency",
+      "Packet Loss & Jitter",
+      "Interface Rx/Tx Throughput",
+      "Multi-Gateway Socket Telemetry",
+      "Zero-Config Prometheus Endpoint (:9183)"
+    ]
+  }
+];
 
 export default function App() {
-  const getStoredPassword = () => {
-    return localStorage.getItem('ns_custom_admin_pwd') || DEFAULT_MASTER_PASSWORD;
+  const getStoredAdminPassword = () => {
+    return (
+      localStorage.getItem('nsk_admin_pwd') ||
+      localStorage.getItem('ns_custom_admin_pwd') ||
+      DEFAULT_MASTER_PASSWORD
+    );
   };
 
-  // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem('ns_admin_auth') === 'true';
-  });
-  const [passwordInput, setPasswordInput] = useState('');
+  // RBAC Auth State
+  const [role, setRole] = useState(() => sessionStorage.getItem('nsk_role') || '');
+  const [activeClientId, setActiveClientId] = useState(() => sessionStorage.getItem('nsk_client_id') || '');
+
+  // Login Form State
+  const [loginRoleTab, setLoginRoleTab] = useState('superadmin'); // superadmin | operator | client
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [operatorUserInput, setOperatorUserInput] = useState('');
+  const [operatorPassInput, setOperatorPassInput] = useState('');
+  const [clientCodeInput, setClientCodeInput] = useState('');
+  const [clientPassInput, setClientPassInput] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // Password Change Modal
+  // Navigation Tabs
+  const [activeTab, setActiveTab] = useState('home');
+  const [adminSubTab, setAdminSubTab] = useState('clients');
+
+  useEffect(() => {
+    if (activeTab === 'clients_licenses') {
+      setActiveTab('admin_console');
+      setAdminSubTab('clients');
+    } else if (activeTab === 'license_studio') {
+      setActiveTab('admin_console');
+      setAdminSubTab('license_studio');
+    } else if (activeTab === 'deployments') {
+      setActiveTab('admin_console');
+      setAdminSubTab('deployments');
+    } else if (activeTab === 'module_catalog') {
+      setActiveTab('admin_console');
+      setAdminSubTab('module_catalog');
+    } else if (activeTab === 'grafana_links') {
+      setActiveTab('admin_console');
+      setAdminSubTab('grafana_links');
+    }
+  }, [activeTab]);
+
+  // Core Data State (Persisted in localStorage)
+  const [clients, setClients] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nsk_clients_v2');
+      if (!saved) return INITIAL_CLIENTS;
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return INITIAL_CLIENTS;
+      const existingIds = new Set(parsed.map((c) => c.id));
+      const missing = INITIAL_CLIENTS.filter((c) => !existingIds.has(c.id));
+      return missing.length > 0 ? [...parsed, ...missing] : parsed;
+    } catch {
+      return INITIAL_CLIENTS;
+    }
+  });
+  const [moduleCatalog, setModuleCatalog] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nsk_modules_v2');
+      return saved ? JSON.parse(saved) : INITIAL_MODULES;
+    } catch {
+      return INITIAL_MODULES;
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('nsk_clients_v2', JSON.stringify(clients));
+  }, [clients]);
+
+  useEffect(() => {
+    localStorage.setItem('nsk_modules_v2', JSON.stringify(moduleCatalog));
+  }, [moduleCatalog]);
+  const [revealedPasswords, setRevealedPasswords] = useState({});
+  const [toastMessage, setToastMessage] = useState('');
+
+  // Modals State
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPwdInput, setCurrentPwdInput] = useState('');
   const [newPwdInput, setNewPwdInput] = useState('');
   const [pwdModalMsg, setPwdModalMsg] = useState({ text: '', isError: false });
 
-  // Privacy Policy Modal
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
-
-  // Navigation State (4 Restructured Central Management Tabs)
-  const [activeTab, setActiveTab] = useState('overview'); // overview, clients_licenses, deployments, agent_catalog
-
-  // Modals & Generation State
-  const [showIssueModal, setShowIssueModal] = useState(false);
   const [showOnboardModal, setShowOnboardModal] = useState(false);
   const [showAddAgentModal, setShowAddAgentModal] = useState(false);
+
+  // License Studio State
+  const today = getTodayStr();
+  const [licenseForm, setLicenseForm] = useState({
+    clientId: INITIAL_CLIENTS[0].id,
+    clientName: INITIAL_CLIENTS[0].name,
+    durationPreset: '1Y',
+    startDate: today,
+    endDate: addMonths(today, 12),
+    maxEndpoints: INITIAL_CLIENTS[0].maxWorkstations,
+    enableDlpGuard: false,
+    enableNetPulse: true
+  });
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedLicense, setGeneratedLicense] = useState(null);
   const [isCopied, setIsCopied] = useState(false);
-  const [copiedPromptId, setCopiedPromptId] = useState('');
+
+  // Onboard Client Form State
+  const [onboardForm, setOnboardForm] = useState({
+    clientName: '',
+    clientCode: '',
+    clientPassword: generateRandomPassword(),
+    serverIp: '10.252.1.189',
+    startDate: today,
+    endDate: addMonths(today, 12),
+    maxWorkstations: 25,
+    enableDlpGuard: false,
+    enableNetPulse: true
+  });
+
+  // Add Module Form State
+  const [agentForm, setAgentForm] = useState({
+    name: '',
+    id: '',
+    category: 'Endpoint & Remote Telemetry',
+    defaultPort: 9186,
+    job: '',
+    description: '',
+    features: ''
+  });
+
+  // Diagnostics & Copy Helpers
+  const [testStatus, setTestStatus] = useState({});
   const [copiedSnippet, setCopiedSnippet] = useState('');
+  const [copiedPromptId, setCopiedPromptId] = useState('');
 
-  // Agent Types Catalog (Extensible Multi-Agent Architecture)
-  const [agentCatalog, setAgentCatalog] = useState([
-    {
-      id: "ideal_windows",
-      name: "Ideal Windows Monitoring Agent",
-      defaultPort: 9182,
-      job: "partum_windows_laptop",
-      category: "Endpoint & Workstation",
-      icon: "laptop",
-      version: "1.2.0-standalone",
-      status: "Production Ready",
-      description: "Monitors endpoint idle time via Win32 API, UltraViewer multi-signal session tracking, CPU/RAM/Disk hardware counters, and automated LAN registration.",
-      features: [
-        "Win32 Real-Time Idle Duration Sensor",
-        "UltraViewer Multi-Signal Corroboration (Process vs Active Session)",
-        "Hardware Performance (CPU, RAM, Free Disk)",
-        "Automatic LAN Registration to Discovery Hub (:8088)",
-        "Standalone Self-Contained Deployment (Zero .NET SDK requirement)"
-      ]
-    },
-    {
-      id: "network_monitor",
-      name: "Network Monitoring Agent",
-      defaultPort: 9183,
-      job: "nitechspark_network_monitoring_agent",
-      category: "Network Performance",
-      icon: "network",
-      version: "1.0.0-standalone",
-      status: "Production Ready",
-      description: "Monitors ICMP/TCP ping latency, packet loss percentage, bandwidth jitter, and network adapter throughput in real time across LAN gateways.",
-      features: [
-        "Continuous Multi-Target ICMP/TCP Ping Latency",
-        "Automated Packet Loss & Jitter Tracking",
-        "Active Network Interface Throughput (Rx/Tx)",
-        "Zero-Config Prometheus Metrics Endpoint (:9183)",
-        "Compatible with Partum Multi-Agent Discovery Hub"
-      ]
-    },
-    {
-      id: "linux_server_agent",
-      name: "Linux Infrastructure Agent",
-      defaultPort: 9184,
-      job: "nitechspark_linux_server_agent",
-      category: "Server & Cloud Hub",
-      icon: "server",
-      version: "1.0.0-future",
-      status: "Architecture Ready",
-      description: "Monitors Linux systemd services, CPU load averages, memory swap, disk I/O, and docker container health status across client server nodes.",
-      features: [
-        "Systemd Service Health Tracking",
-        "Linux Load Average & Kernel Memory Metrics",
-        "Disk I/O Latency & Space Consumption",
-        "Direct Integration with Discovery Hub HTTP_SD"
-      ]
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(''), 3500);
+  };
+
+  // Auth Handlers
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setAuthError('');
+
+    if (loginRoleTab === 'superadmin') {
+      if (adminPasswordInput === getStoredAdminPassword()) {
+        sessionStorage.setItem('nsk_role', 'superadmin');
+        sessionStorage.removeItem('nsk_client_id');
+        setRole('superadmin');
+        setActiveTab('home');
+        setAdminPasswordInput('');
+      } else {
+        setAuthError('Invalid Super Admin Master Password. Access denied.');
+      }
+      return;
     }
-  ]);
 
-  // Client Organizations Database (Multi-Client Commercial Registry)
-  const [clients, setClients] = useState([
-    {
-      id: "PARTUM-SOFTWARES-001",
-      name: "Partum Softwares",
-      startDate: "2026-10-22",
-      endDate: "2027-10-22",
-      validDays: 365,
-      maxWorkstations: 50,
-      serverIp: "192.168.1.101",
+    if (loginRoleTab === 'operator') {
+      if (operatorUserInput.trim() === OPERATOR_USER && operatorPassInput === OPERATOR_PASS) {
+        sessionStorage.setItem('nsk_role', 'operator');
+        sessionStorage.removeItem('nsk_client_id');
+        setRole('operator');
+        setActiveTab('home');
+        setOperatorUserInput('');
+        setOperatorPassInput('');
+      } else {
+        setAuthError('Invalid Operator credentials.');
+      }
+      return;
+    }
+
+    if (loginRoleTab === 'client') {
+      const matched = clients.find(
+        (c) =>
+          c.id.toLowerCase() === clientCodeInput.trim().toLowerCase() &&
+          c.clientPassword === clientPassInput
+      );
+      if (matched) {
+        sessionStorage.setItem('nsk_role', 'client');
+        sessionStorage.setItem('nsk_client_id', matched.id);
+        setRole('client');
+        setActiveClientId(matched.id);
+        setClientCodeInput('');
+        setClientPassInput('');
+      } else {
+        setAuthError('Invalid Client Code or Client Password.');
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('nsk_role');
+    sessionStorage.removeItem('nsk_client_id');
+    setRole('');
+    setActiveClientId('');
+    setAuthError('');
+  };
+
+  const handlePasswordChange = (e) => {
+    e.preventDefault();
+    if (currentPwdInput !== getStoredAdminPassword()) {
+      setPwdModalMsg({ text: 'Current password does not match.', isError: true });
+      return;
+    }
+    if (newPwdInput.length < 6) {
+      setPwdModalMsg({ text: 'New password must be at least 6 characters.', isError: true });
+      return;
+    }
+    localStorage.setItem('nsk_admin_pwd', newPwdInput);
+    setPwdModalMsg({ text: 'Master Password updated successfully!', isError: false });
+    setTimeout(() => {
+      setShowPasswordModal(false);
+      setCurrentPwdInput('');
+      setNewPwdInput('');
+      setPwdModalMsg({ text: '', isError: false });
+    }, 1400);
+  };
+
+  // License Studio Handlers
+  const handleSelectClientForLicense = (clientId) => {
+    const c = clients.find((item) => item.id === clientId);
+    if (!c) return;
+    setLicenseForm((prev) => ({
+      ...prev,
+      clientId: c.id,
+      clientName: c.name,
+      maxEndpoints: c.maxWorkstations,
+      enableDlpGuard: c.enabledModules.includes('sparklock_dlp_guard'),
+      enableNetPulse: c.enabledModules.includes('sparklock_netpulse')
+    }));
+  };
+
+  const handleDurationPreset = (preset) => {
+    if (preset === 'Custom') {
+      setLicenseForm((prev) => ({ ...prev, durationPreset: 'Custom' }));
+      return;
+    }
+    const monthsMap = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12 };
+    const start = getTodayStr();
+    const end = addMonths(start, monthsMap[preset]);
+    setLicenseForm((prev) => ({
+      ...prev,
+      durationPreset: preset,
+      startDate: start,
+      endDate: end
+    }));
+  };
+
+  const openLicenseStudioForClient = (client) => {
+    setLicenseForm({
+      clientId: client.id,
+      clientName: client.name,
+      durationPreset: 'Custom',
+      startDate: client.startDate,
+      endDate: client.endDate,
+      maxEndpoints: client.maxWorkstations,
+      enableDlpGuard: client.enabledModules.includes('sparklock_dlp_guard'),
+      enableNetPulse: client.enabledModules.includes('sparklock_netpulse')
+    });
+    setGeneratedLicense(null);
+    setActiveTab('admin_console');
+    setAdminSubTab('license_studio');
+  };
+
+  const handleSignLicense = async (e) => {
+    e.preventDefault();
+    setIsGenerating(true);
+
+    try {
+      const modules = ['sparklock_core'];
+      const features = [
+        'endpoint_idle_monitoring',
+        'ultraviewer_session_tracking',
+        'hardware_telemetry',
+        'prometheus_http_service_discovery'
+      ];
+
+      if (licenseForm.enableDlpGuard) {
+        modules.push('sparklock_dlp_guard');
+        features.push(
+          'remote_clipboard_lockdown',
+          'active_session_guard',
+          'web_domain_url_restriction',
+          'remote_file_transfer_block',
+          'corporate_wallpaper_policy',
+          'usb_peripheral_restriction',
+          'screen_capture_protection'
+        );
+      }
+
+      if (licenseForm.enableNetPulse) {
+        modules.push('sparklock_netpulse');
+        features.push(
+          'icmp_tcp_ping_latency',
+          'packet_loss_jitter_tracking',
+          'interface_throughput_telemetry'
+        );
+      }
+
+      const validDays = calcDaysBetween(licenseForm.startDate, licenseForm.endDate);
+
+      const payload = {
+        product: 'NiteOps™ Enterprise',
+        vendor: 'NSK Groups — NitechSpark Division',
+        license_tier: 'enterprise',
+        client_name: licenseForm.clientName,
+        client_id: licenseForm.clientId,
+        issued_at_utc: `${licenseForm.startDate}T00:00:00Z`,
+        expires_at_utc: `${licenseForm.endDate}T23:59:59Z`,
+        valid_days: validDays,
+        max_endpoints: Number(licenseForm.maxEndpoints),
+        modules,
+        features
+      };
+
+      const signed = await signLicense(payload);
+      setGeneratedLicense(signed);
+      showToast(`Signed RSA-4096 license for ${licenseForm.clientName}`);
+    } catch (err) {
+      alert('License signing failed: ' + err.message);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleDownloadLicense = () => {
+    if (!generatedLicense) return;
+    const filename = `${generatedLicense.license_data.client_id.toLowerCase()}.lic`;
+    downloadLicenseFile(generatedLicense, filename);
+  };
+
+  const handleCopyLicense = () => {
+    if (!generatedLicense) return;
+    navigator.clipboard.writeText(JSON.stringify(generatedLicense, null, 2));
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  // Onboard Client Handler
+  const handleOnboardSubmit = (e) => {
+    e.preventDefault();
+    if (!onboardForm.clientName.trim() || !onboardForm.clientCode.trim()) return;
+
+    const enabledModules = ['sparklock_core'];
+    if (onboardForm.enableDlpGuard) enabledModules.push('sparklock_dlp_guard');
+    if (onboardForm.enableNetPulse) enabledModules.push('sparklock_netpulse');
+
+    const ip = onboardForm.serverIp.trim() || '10.252.1.189';
+    const newClient = {
+      id: onboardForm.clientCode.trim().toUpperCase(),
+      name: onboardForm.clientName.trim(),
+      clientPassword: onboardForm.clientPassword.trim() || 'Client@NSK2026',
+      startDate: onboardForm.startDate,
+      endDate: onboardForm.endDate,
+      validDays: calcDaysBetween(onboardForm.startDate, onboardForm.endDate),
+      maxWorkstations: Number(onboardForm.maxWorkstations) || 25,
+      serverIp: ip,
       discoveryPort: 8088,
       prometheusPort: 9090,
       grafanaPort: 3000,
-      status: "active",
-      networkType: "Air-Gapped Private Office LAN (192.168.1.x)",
-      installerUrl: "http://192.168.1.101:8088/Partum-Agent-Installer.zip",
-      enabledAgents: ["ideal_windows", "network_monitor"]
-    }
-  ]);
+      status: 'active',
+      networkType: 'Private Office LAN',
+      installerUrl: `http://${ip}:8088/Partum-Agent-Installer.zip`,
+      enabledModules
+    };
 
-  // On-demand LAN connectivity diagnostic test state
-  const [testStatus, setTestStatus] = useState({});
+    setClients((prev) => [...prev, newClient]);
+    setShowOnboardModal(false);
+    setOnboardForm({
+      clientName: '',
+      clientCode: '',
+      clientPassword: generateRandomPassword(),
+      serverIp: '10.252.1.189',
+      startDate: today,
+      endDate: addMonths(today, 12),
+      maxWorkstations: 25,
+      enableDlpGuard: false,
+      enableNetPulse: true
+    });
+    showToast(`Onboarded client: ${newClient.name} (${newClient.id})`);
+  };
 
+  // Add Module Handler
+  const handleAddAgentSubmit = (e) => {
+    e.preventDefault();
+    if (!agentForm.name.trim() || !agentForm.defaultPort) return;
+    const modId =
+      agentForm.id.trim() ||
+      `sparklock_${agentForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+
+    const newMod = {
+      id: modId,
+      name: agentForm.name.trim(),
+      shortName: agentForm.name.trim(),
+      theme: 'blue',
+      colorHex: '#3b82f6',
+      defaultPort: Number(agentForm.defaultPort),
+      job: agentForm.job.trim() || modId,
+      category: agentForm.category,
+      version: '1.0.0-custom',
+      statusBadge: '◎ Custom Module',
+      isProduction: false,
+      description: agentForm.description.trim() || 'Custom NiteOps™ enterprise telemetry module.',
+      features: agentForm.features
+        ? agentForm.features.split('\n').filter(Boolean)
+        : ['Prometheus /metrics Exporter', 'Auto-Discovery Heartbeat']
+    };
+
+    setModuleCatalog((prev) => [...prev, newMod]);
+    setShowAddAgentModal(false);
+    setAgentForm({
+      name: '',
+      id: '',
+      category: 'Endpoint & Remote Telemetry',
+      defaultPort: 9186,
+      job: '',
+      description: '',
+      features: ''
+    });
+    showToast(`Registered module: ${newMod.name}`);
+  };
+
+  // Reachability Diagnostic
   const testServerReachability = async (client) => {
-    setTestStatus(prev => ({ ...prev, [client.id]: { loading: true, message: 'Probing LAN server...' } }));
+    setTestStatus((prev) => ({
+      ...prev,
+      [client.id]: { loading: true, message: 'Probing LAN Hub...' }
+    }));
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 2500);
@@ -167,188 +614,35 @@ export default function App() {
 
       if (res.ok) {
         const data = await res.json();
-        const count = data.hosts ? data.hosts.length : (Array.isArray(data) ? data.length : 'Active');
-        setTestStatus(prev => ({
+        const count = data.hosts ? data.hosts.length : Array.isArray(data) ? data.length : 'Active';
+        setTestStatus((prev) => ({
           ...prev,
           [client.id]: {
             loading: false,
             success: true,
-            message: `LAN Hub Online: Reporting ${count} target(s). Server IP is reachable from this machine.`
+            message: `LAN Hub Online: ${count} target(s) active.`
           }
         }));
       } else {
-        setTestStatus(prev => ({
+        setTestStatus((prev) => ({
           ...prev,
           [client.id]: {
             loading: false,
             success: false,
-            message: `Discovery Hub answered HTTP ${res.status}.`
+            message: `Discovery Hub returned HTTP ${res.status}.`
           }
         }));
       }
-    } catch (err) {
-      setTestStatus(prev => ({
+    } catch {
+      setTestStatus((prev) => ({
         ...prev,
         [client.id]: {
           loading: false,
           success: false,
-          message: `Private Network Boundary: Cannot route to http://${client.serverIp}:${client.discoveryPort} from outside the client's physical office LAN. (Normal behavior for isolated internal networks).`
+          message: `Private LAN Boundary: Cannot reach http://${client.serverIp}:${client.discoveryPort} from outside office LAN.`
         }
       }));
     }
-  };
-
-  // License Modal Form State
-  const [licenseForm, setLicenseForm] = useState({
-    clientName: "Partum Softwares",
-    clientId: "PARTUM-SOFTWARES-001",
-    durationPreset: "365",
-    startDate: "2026-10-22",
-    endDate: "2027-10-22",
-    maxWorkstations: 50,
-    selectedAgents: ["ideal_windows", "network_monitor"]
-  });
-
-  // Onboard New Client Form
-  const [onboardForm, setOnboardForm] = useState({
-    clientName: "",
-    clientId: "",
-    durationPreset: "365",
-    startDate: "2026-10-22",
-    endDate: "2027-10-22",
-    maxWorkstations: 50,
-    serverIp: "",
-    selectedAgents: ["ideal_windows", "network_monitor"]
-  });
-
-  // Add Agent Module Form
-  const [agentForm, setAgentForm] = useState({
-    name: "",
-    id: "",
-    category: "Endpoint & Workstation",
-    defaultPort: 9184,
-    job: "",
-    description: "",
-    features: ""
-  });
-
-  // Calculate End Date helper
-  const calculateEndDate = (startDateStr, days) => {
-    if (!startDateStr) return '';
-    const date = new Date(startDateStr);
-    date.setDate(date.getDate() + parseInt(days));
-    return date.toISOString().split('T')[0];
-  };
-
-  const handleDurationPresetChange = (presetValue, isOnboard = false) => {
-    if (isOnboard) {
-      if (presetValue === 'custom') {
-        setOnboardForm(prev => ({ ...prev, durationPreset: 'custom' }));
-      } else {
-        const newEnd = calculateEndDate(onboardForm.startDate, presetValue);
-        setOnboardForm(prev => ({ ...prev, durationPreset: presetValue, endDate: newEnd }));
-      }
-    } else {
-      if (presetValue === 'custom') {
-        setLicenseForm(prev => ({ ...prev, durationPreset: 'custom' }));
-      } else {
-        const newEnd = calculateEndDate(licenseForm.startDate, presetValue);
-        setLicenseForm(prev => ({ ...prev, durationPreset: presetValue, endDate: newEnd }));
-      }
-    }
-  };
-
-  // Login handler
-  const handleLogin = (e) => {
-    e.preventDefault();
-    if (passwordInput === getStoredPassword()) {
-      setIsAuthenticated(true);
-      sessionStorage.setItem('ns_admin_auth', 'true');
-      setAuthError('');
-      setPasswordInput('');
-    } else {
-      setAuthError('Invalid Master Password. Access denied.');
-    }
-  };
-
-  // Logout handler
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    sessionStorage.removeItem('ns_admin_auth');
-  };
-
-  // Change Password
-  const handlePasswordChange = (e) => {
-    e.preventDefault();
-    if (currentPwdInput !== getStoredPassword()) {
-      setPwdModalMsg({ text: 'Current password does not match.', isError: true });
-      return;
-    }
-    if (newPwdInput.length < 6) {
-      setPwdModalMsg({ text: 'New password must be at least 6 characters.', isError: true });
-      return;
-    }
-
-    localStorage.setItem('ns_custom_admin_pwd', newPwdInput);
-    setPwdModalMsg({ text: 'Master Password changed successfully!', isError: false });
-    setTimeout(() => {
-      setShowPasswordModal(false);
-      setCurrentPwdInput('');
-      setNewPwdInput('');
-      setPwdModalMsg({ text: '', isError: false });
-    }, 1500);
-  };
-
-  // Sign & Generate License
-  const handleSignLicense = async (e) => {
-    e.preventDefault();
-    setIsGenerating(true);
-
-    try {
-      const start = new Date(licenseForm.startDate);
-      const end = new Date(licenseForm.endDate);
-      const diffTime = Math.abs(end - start);
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 365;
-
-      const payload = {
-        client_name: licenseForm.clientName,
-        client_id: licenseForm.clientId,
-        vendor: "NitechSpark Technologies",
-        issued_at_utc: `${licenseForm.startDate}T00:00:00Z`,
-        expires_at_utc: `${licenseForm.endDate}T23:59:59Z`,
-        valid_days: diffDays,
-        max_workstations: Number(licenseForm.maxWorkstations),
-        enabled_agents: licenseForm.selectedAgents,
-        features: [
-          "endpoint_idle_monitoring",
-          "ultraviewer_session_tracking",
-          "network_telemetry_monitoring",
-          "prometheus_http_service_discovery",
-          "dynamic_network_reconnection",
-          "security_alerts"
-        ]
-      };
-
-      const signed = await signLicense(payload);
-      setGeneratedLicense(signed);
-    } catch (err) {
-      alert("Signing failed: " + err.message);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleDownload = () => {
-    if (!generatedLicense) return;
-    const filename = `${generatedLicense.license_data.client_id.toLowerCase()}.lic`;
-    downloadLicenseFile(generatedLicense, filename);
-  };
-
-  const handleCopy = () => {
-    if (!generatedLicense) return;
-    navigator.clipboard.writeText(JSON.stringify(generatedLicense, null, 2));
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
   };
 
   const copyTextToClipboard = (text, snippetId) => {
@@ -357,160 +651,358 @@ export default function App() {
     setTimeout(() => setCopiedSnippet(''), 2000);
   };
 
-  const handleOnboardSubmit = (e) => {
-    e.preventDefault();
-    if (!onboardForm.clientName || !onboardForm.clientId) return;
-
-    const start = new Date(onboardForm.startDate);
-    const end = new Date(onboardForm.endDate);
-    const diffTime = Math.abs(end - start);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 365;
-
-    const newClient = {
-      id: onboardForm.clientId,
-      name: onboardForm.clientName,
-      startDate: onboardForm.startDate,
-      endDate: onboardForm.endDate,
-      validDays: diffDays,
-      maxWorkstations: Number(onboardForm.maxWorkstations),
-      serverIp: onboardForm.serverIp || "192.168.1.100",
-      discoveryPort: 8088,
-      prometheusPort: 9090,
-      grafanaPort: 3000,
-      status: "active",
-      networkType: "Air-Gapped Private Office LAN",
-      installerUrl: `http://${onboardForm.serverIp || "192.168.1.100"}:8088/Partum-Agent-Installer.zip`,
-      enabledAgents: onboardForm.selectedAgents
-    };
-
-    setClients(prev => [...prev, newClient]);
-    setShowOnboardModal(false);
-
-    setLicenseForm({
-      clientName: newClient.name,
-      clientId: newClient.id,
-      durationPreset: onboardForm.durationPreset,
-      startDate: newClient.startDate,
-      endDate: newClient.endDate,
-      maxWorkstations: newClient.maxWorkstations,
-      selectedAgents: newClient.enabledAgents
-    });
-    setGeneratedLicense(null);
-    setShowIssueModal(true);
-  };
-
-  const handleAddAgentSubmit = (e) => {
-    e.preventDefault();
-    if (!agentForm.name || !agentForm.defaultPort) return;
-
-    const newAgent = {
-      id: agentForm.id || agentForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
-      name: agentForm.name,
-      defaultPort: Number(agentForm.defaultPort),
-      job: agentForm.job || `nitechspark_${agentForm.id || 'custom_agent'}`,
-      category: agentForm.category,
-      icon: "laptop",
-      version: "1.0.0-custom",
-      status: "Registered Module",
-      description: agentForm.description || "Custom enterprise monitoring agent module.",
-      features: agentForm.features ? agentForm.features.split('\n').filter(Boolean) : ["Prometheus /metrics Exporter", "Auto-Discovery Heartbeat"]
-    };
-
-    setAgentCatalog(prev => [...prev, newAgent]);
-    setShowAddAgentModal(false);
-    setAgentForm({
-      name: "",
-      id: "",
-      category: "Endpoint & Workstation",
-      defaultPort: 9184,
-      job: "",
-      description: "",
-      features: ""
-    });
-  };
-
-  const copyIntegrationPrompt = (agent) => {
-    const promptText = `Instructions to integrate "${agent.name}" into NitechSpark Architecture:
-1. Expose Prometheus metrics on port ${agent.defaultPort} at path /metrics.
-2. In appsettings.json configure:
+  const copyIntegrationPrompt = (mod) => {
+    const promptText = `NiteOps™ Module Integration Spec — "${mod.name}"
+1. Expose Prometheus metrics on port ${mod.defaultPort} at /metrics.
+2. Configure appsettings.json:
    - "AutoRegistrationEnabled": true
-   - "DiscoveryServerUrl": "http://192.168.1.101:8088/api/register"
-   - "DiscoveryJobName": "${agent.job}"
+   - "DiscoveryServerUrl": "http://10.252.1.189:8088/api/register"
+   - "DiscoveryJobName": "${mod.job}"
    - "LicenseFilePath": "license.lic"
-3. Adhere to Zero-Leak privacy guidelines: transmit only machine reachability metrics (Hostname, IP, Port, Job, and Heartbeat).
-4. Drop in LicenseValidator.cs with the NitechSpark RSA-4096 public key.`;
+3. Enforce Zero-Leak privacy: transmit only endpoint reachability & policy telemetry.
+4. Validate RSA-4096 signed license payload against NSK Groups public key.`;
 
     navigator.clipboard.writeText(promptText);
-    setCopiedPromptId(agent.id);
+    setCopiedPromptId(mod.id);
     setTimeout(() => setCopiedPromptId(''), 2500);
   };
 
-  // Login barrier
-  if (!isAuthenticated) {
+  const getClientStatus = (endDateStr) => {
+    return new Date(endDateStr) >= new Date(getTodayStr()) ? 'active' : 'expired';
+  };
+
+  const toggleRevealPassword = (clientId) => {
+    setRevealedPasswords((prev) => ({ ...prev, [clientId]: !prev[clientId] }));
+  };
+
+  const totalLicensedEndpoints = clients.reduce((sum, c) => sum + (c.maxWorkstations || 0), 0);
+
+  // =========================================================================
+  // LOGIN GATEWAY (RBAC)
+  // =========================================================================
+  if (!role) {
     return (
       <div className="login-container">
-        <div className="login-card">
-          <div style={{margin: '0 auto 16px auto', display: 'flex', justifyContent: 'center'}}>
-            <BrandLogo size={64} />
+        <div className="login-card" style={{ maxWidth: '430px' }}>
+          <div style={{ margin: '0 auto 14px auto', display: 'flex', justifyContent: 'center' }}>
+            <BrandLogo size={92} />
           </div>
-          <h2 style={{fontSize: '1.5rem', fontWeight: 800, marginBottom: '6px', letterSpacing: '-0.02em'}}>
-            NitechSpark Portal
-          </h2>
-          <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '24px'}}>
-            Authorized Administrator Access Only
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
+            NiteOps™ Enterprise
+          </h1>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 6px 0' }}>
+            NitechSpark Division · NSK Groups
+          </p>
+          <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', margin: '0 0 20px 0' }}>
+            Unified Endpoint DLP · Remote Exfiltration Guard · Network Intelligence
           </p>
 
+          {/* Role Selector Tabs */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '6px',
+              marginBottom: '20px',
+              padding: '4px',
+              background: 'rgba(0,0,0,0.28)',
+              borderRadius: '10px',
+              border: '1px solid var(--border-subtle)'
+            }}
+          >
+            {[
+              { key: 'superadmin', label: 'Super Admin' },
+              { key: 'operator', label: 'Operator' },
+              { key: 'client', label: 'Client Tenant' }
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setLoginRoleTab(item.key);
+                  setAuthError('');
+                }}
+                style={{
+                  padding: '8px 6px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  fontFamily: 'Outfit, sans-serif',
+                  transition: 'all 0.18s',
+                  background: loginRoleTab === item.key ? 'rgba(0, 245, 212, 0.16)' : 'transparent',
+                  color: loginRoleTab === item.key ? 'var(--cyan-primary)' : 'var(--text-muted)',
+                  boxShadow:
+                    loginRoleTab === item.key ? 'inset 0 0 0 1px rgba(0, 245, 212, 0.35)' : 'none'
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
           <form onSubmit={handleLogin}>
-            <div className="form-group" style={{textAlign: 'left'}}>
-              <label className="form-label">Master Admin Password</label>
-              <input 
-                type="password" 
-                className="form-input" 
-                placeholder="Enter master password..."
-                value={passwordInput}
-                onChange={e => setPasswordInput(e.target.value)}
-                autoFocus
-                required
-              />
-            </div>
+            {loginRoleTab === 'superadmin' && (
+              <div className="form-group" style={{ textAlign: 'left' }}>
+                <label className="form-label">Super Admin Master Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  placeholder="Enter master password..."
+                  value={adminPasswordInput}
+                  onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+            )}
+
+            {loginRoleTab === 'operator' && (
+              <>
+                <div className="form-group" style={{ textAlign: 'left' }}>
+                  <label className="form-label">Operator Username</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. operator"
+                    value={operatorUserInput}
+                    onChange={(e) => setOperatorUserInput(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div className="form-group" style={{ textAlign: 'left' }}>
+                  <label className="form-label">Operator Password</label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="Enter operator password..."
+                    value={operatorPassInput}
+                    onChange={(e) => setOperatorPassInput(e.target.value)}
+                    required
+                  />
+                </div>
+              </>
+            )}
+
+            {loginRoleTab === 'client' && (
+              <>
+                <div className="form-group" style={{ textAlign: 'left' }}>
+                  <label className="form-label">Client Code</label>
+                  <input
+                    type="text"
+                    className="form-input text-mono"
+                    placeholder="e.g. PARTUM-SOFTWARES-001"
+                    value={clientCodeInput}
+                    onChange={(e) => setClientCodeInput(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div className="form-group" style={{ textAlign: 'left' }}>
+                  <label className="form-label">Client Password</label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder="Enter client password..."
+                    value={clientPassInput}
+                    onChange={(e) => setClientPassInput(e.target.value)}
+                    required
+                  />
+                </div>
+              </>
+            )}
 
             {authError && (
-              <div style={{color: '#f87171', fontSize: '0.82rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center'}}>
+              <div
+                style={{
+                  color: '#f87171',
+                  fontSize: '0.82rem',
+                  marginBottom: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  justifyContent: 'center'
+                }}
+              >
                 <AlertTriangle size={15} /> {authError}
               </div>
             )}
 
-            <button type="submit" className="btn btn-primary" style={{width: '100%', justifyContent: 'center', padding: '12px'}}>
-              <Unlock size={16} /> Unlock Dashboard
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ width: '100%', justifyContent: 'center', padding: '12px' }}
+            >
+              <Unlock size={16} /> Authenticate
             </button>
           </form>
 
-          <div style={{marginTop: '24px', fontSize: '0.75rem', color: 'var(--text-dim)'}}>
-            🔒 Protected by NitechSpark Cryptographic License Architecture
+          <div style={{ marginTop: '22px', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            Protected by NiteOps™ RSA-4096 Cryptographic License Authority
           </div>
         </div>
       </div>
     );
   }
 
+  // =========================================================================
+  // CLIENT TENANT VIEW (SCOPED)
+  // =========================================================================
+  if (role === 'client') {
+    const myClient = clients.find((c) => c.id === activeClientId) || clients[0];
+    const clientStatus = getClientStatus(myClient.endDate);
+
+    return (
+      <div className="app-container">
+        <header className="app-header">
+          <div className="brand-container">
+            <BrandLogo size={64} />
+            <div>
+              <h1 className="brand-title" style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+                <span style={{ color: '#ffffff' }}>Nite</span><span style={{ color: '#00f5d4' }}>Ops</span><span style={{ fontSize: '0.85rem', verticalAlign: 'super', opacity: 0.75, marginLeft: '2px' }}>™</span> Client Portal
+              </h1>
+              <p className="brand-subtitle">{myClient.name} · Enterprise Control Portal</p>
+            </div>
+          </div>
+
+          <div className="header-badges">
+            <span className="role-badge client">
+              <Building2 size={13} /> Client Tenant
+            </span>
+            <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+              <LogOut size={14} /> Exit
+            </button>
+          </div>
+        </header>
+
+        <main className="main-content">
+          <div className="kpi-grid">
+            <div className="glass-panel kpi-card">
+              <div>
+                <div className="kpi-title">Organization</div>
+                <div className="kpi-value" style={{ fontSize: '1.2rem' }}>{myClient.name}</div>
+                <div className="kpi-subtext text-mono">{myClient.id}</div>
+              </div>
+              <div className="kpi-icon-wrapper"><Building2 size={24} /></div>
+            </div>
+
+            <div className="glass-panel kpi-card green">
+              <div>
+                <div className="kpi-title">License Status</div>
+                <div className="kpi-value" style={{ fontSize: '1.3rem', color: clientStatus === 'active' ? '#34d399' : '#f87171' }}>
+                  {clientStatus === 'active' ? 'Active' : 'Expired'}
+                </div>
+                <div className="kpi-subtext">Valid until {myClient.endDate}</div>
+              </div>
+              <div className="kpi-icon-wrapper" style={{ color: '#34d399' }}><KeyRound size={24} /></div>
+            </div>
+
+            <div className="glass-panel kpi-card blue">
+              <div>
+                <div className="kpi-title">Licensed Endpoints</div>
+                <div className="kpi-value">{myClient.maxWorkstations}</div>
+                <div className="kpi-subtext">Authorized Workstations</div>
+              </div>
+              <div className="kpi-icon-wrapper" style={{ color: '#60a5fa' }}><Laptop size={24} /></div>
+            </div>
+          </div>
+
+          {/* My License Card */}
+          <div className="glass-panel" style={{ marginBottom: '20px' }}>
+            <div className="section-header">
+              <h2 className="section-title"><KeyRound size={18} color="#00f5d4" /> My License & Enabled Modules</h2>
+              <span className={`badge ${clientStatus === 'active' ? 'badge-active' : 'badge-expired'}`}>
+                {clientStatus === 'active' ? '● Valid License' : '● Expired'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+              {myClient.enabledModules.map((modId) => {
+                const mod = moduleCatalog.find((m) => m.id === modId);
+                return (
+                  <span key={modId} className="badge badge-info">
+                    <CheckCircle2 size={13} /> {mod ? mod.name : modId}
+                  </span>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              Term: <span className="text-mono">{myClient.startDate}</span> → <span className="text-mono">{myClient.endDate}</span> ({myClient.validDays} days)
+            </div>
+          </div>
+
+          {/* Live Scoped Endpoint Telemetry & Incident Feed */}
+          <LiveFleetDlpPanel isReadOnly={true} scopedClient={myClient} />
+        </main>
+
+        <footer style={{ padding: '16px 24px', textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)' }}>
+          © 2026 NSK Groups · NitechSpark Division · NiteOps™ Enterprise · All Rights Reserved
+        </footer>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // SUPER ADMIN & OPERATOR PORTAL
+  // =========================================================================
+  const isSuperAdmin = role === 'superadmin';
+
   return (
     <div className="app-container">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 200,
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--cyan-primary)',
+            color: 'var(--text-primary)',
+            padding: '12px 18px',
+            borderRadius: '10px',
+            boxShadow: 'var(--shadow-glow)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            fontSize: '0.85rem',
+            fontWeight: 600
+          }}
+        >
+          <CheckCircle2 size={16} color="#00f5d4" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* Top Header */}
       <header className="app-header">
         <div className="brand-container">
-          <BrandLogo size={42} />
+          <BrandLogo size={64} />
           <div>
-            <h1 className="brand-title">NitechSpark Centralized Management</h1>
-            <p className="brand-subtitle">Commercial Multi-Agent & Cryptographic License Control Portal</p>
+            <h1 className="brand-title" style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+              <span style={{ color: '#ffffff' }}>Nite</span><span style={{ color: '#00f5d4' }}>Ops</span><span style={{ fontSize: '0.85rem', verticalAlign: 'super', opacity: 0.75, marginLeft: '2px' }}>™</span>
+            </h1>
+            <p className="brand-subtitle">Enterprise Control Portal</p>
           </div>
         </div>
 
         <div className="header-badges">
-          <button 
+          {isSuperAdmin ? (
+            <span className="role-badge superadmin">
+              <Crown size={13} /> Super Admin
+            </span>
+          ) : (
+            <span className="role-badge operator">
+              <UserCheck size={13} /> Operator
+            </span>
+          )}
+
+          <button
             onClick={() => setShowPrivacyModal(true)}
             className="status-pill privacy-btn"
-            style={{background: 'rgba(16, 185, 129, 0.12)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.25)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'}}
-            title="View Security & Privacy Compliance Guarantee"
+            title="View Zero-Leak Privacy Architecture"
           >
             <ShieldCheck size={14} />
             <span>Zero-Leak Privacy</span>
@@ -521,1159 +1013,1263 @@ export default function App() {
             <span>RSA-4096 Signed</span>
           </div>
 
-          <button 
-            onClick={() => setShowPasswordModal(true)}
-            className="btn btn-secondary" 
-            style={{padding: '6px 10px', fontSize: '0.8rem'}}
-            title="Change Master Admin Password"
-          >
-            <Settings size={14} />
-          </button>
+          {isSuperAdmin && (
+            <button
+              onClick={() => setShowPasswordModal(true)}
+              className="btn btn-secondary"
+              style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+              title="Change Super Admin Master Password"
+            >
+              <Settings size={14} />
+            </button>
+          )}
 
-          <button 
+          <button
             onClick={handleLogout}
-            className="btn btn-secondary" 
-            style={{padding: '6px 12px', fontSize: '0.8rem'}}
-            title="Log out"
+            className="btn btn-secondary"
+            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
           >
             <LogOut size={14} /> Exit
           </button>
         </div>
       </header>
 
-      {/* Tabs Navigation (4 Restructured Enterprise Tabs) */}
-      <nav className="tabs-nav">
-        <button 
-          className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
-          onClick={() => setActiveTab('overview')}
+      {/* Operator Restriction Banner */}
+      {!isSuperAdmin && (
+        <div
+          style={{
+            background: 'rgba(139, 92, 246, 0.12)',
+            borderBottom: '1px solid rgba(139, 92, 246, 0.3)',
+            padding: '10px 24px',
+            fontSize: '0.82rem',
+            color: '#c4b5fd',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
         >
-          <Activity size={17} /> Overview
-        </button>
-        <button 
-          className={`tab-btn ${activeTab === 'clients_licenses' ? 'active' : ''}`}
-          onClick={() => setActiveTab('clients_licenses')}
+          <AlertTriangle size={15} />
+          <span>Operator access — License Studio and Client Management are Super Admin only.</span>
+        </div>
+      )}
+
+      {/* Platform Navigation Tabs */}
+      <nav className="tabs-nav" style={{ overflowX: 'auto', display: 'flex', gap: '8px' }}>
+        <button
+          className={`tab-btn ${activeTab === 'home' ? 'active' : ''}`}
+          onClick={() => setActiveTab('home')}
         >
-          <Users size={17} /> Clients & Licenses ({clients.length})
+          <Building2 size={16} /> Home
         </button>
-        <button 
-          className={`tab-btn ${activeTab === 'deployments' ? 'active' : ''}`}
-          onClick={() => setActiveTab('deployments')}
+
+        <button
+          className={`tab-btn ${activeTab === 'workstation_monitoring' || activeTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setActiveTab('workstation_monitoring')}
         >
-          <Server size={17} /> Client Infrastructure & Deployments ({clients.length})
+          <Activity size={16} color="#10b981" /> Workstation & Idle Monitoring
         </button>
-        <button 
-          className={`tab-btn ${activeTab === 'agent_catalog' ? 'active' : ''}`}
-          onClick={() => setActiveTab('agent_catalog')}
+
+        <button
+          className={`tab-btn ${(activeTab === 'dlp_security' || activeTab === 'live_fleet') ? 'active' : ''}`}
+          onClick={() => setActiveTab('dlp_security')}
         >
-          <Boxes size={17} /> Agent Catalog & Future Modules ({agentCatalog.length})
+          <Shield size={16} color="#00f5d4" /> DLP Security
         </button>
+
+        {isSuperAdmin && (
+          <button
+            className={`tab-btn ${activeTab === 'admin_console' ? 'active' : ''}`}
+            onClick={() => setActiveTab('admin_console')}
+          >
+            <Settings size={16} color="#a78bfa" /> Admin Console
+          </button>
+        )}
       </nav>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <main className="main-content">
-
-        {/* TAB 1: OVERVIEW */}
-        {activeTab === 'overview' && (
+        {/* HOME HUB TAB */}
+        {activeTab === 'home' && (
           <div>
-            <div className="kpi-grid">
-              <div className="glass-panel kpi-card">
+            {/* Hero Security & IT Infrastructure Banner */}
+            <div
+              className="glass-panel"
+              style={{
+                background: 'linear-gradient(135deg, rgba(0, 245, 212, 0.08) 0%, rgba(10, 22, 40, 0.85) 60%, rgba(139, 92, 246, 0.08) 100%)',
+                border: '1px solid rgba(0, 245, 212, 0.3)',
+                borderRadius: '14px',
+                padding: '24px 28px',
+                marginBottom: '24px',
+                position: 'relative',
+                overflow: 'hidden'
+              }}
+            >
+              <div style={{ maxWidth: '820px' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', borderRadius: '16px', background: 'rgba(0, 245, 212, 0.12)', border: '1px solid rgba(0, 245, 212, 0.35)', color: '#00f5d4', fontSize: '0.78rem', fontWeight: 700, marginBottom: '12px' }}>
+                  <ShieldCheck size={14} /> ENTERPRISE SECURITY & IT INFRASTRUCTURE OPERATIONS
+                </div>
+                <h1 style={{ fontSize: '1.95rem', fontWeight: 800, margin: '0 0 10px 0', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+                  NiteOps™ Enterprise Control Hub
+                </h1>
+                <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 16px 0' }}>
+                  Centralized platform for live workstation telemetry, active UltraViewer idle detection, kernel-level web domain blocking, remote clipboard/file shielding, and RSA-4096 offline cryptographic licensing.
+                </p>
+
+                {/* Live Operational Health Status */}
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <span className="badge badge-active" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
+                    ● Fleet Operations: Active
+                  </span>
+                  <span className="badge badge-info" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
+                    🔒 Zero-Leak Privacy: 100% Air-Gapped LAN
+                  </span>
+                  <span className="badge badge-warning" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
+                    🛡️ Cryptographic Engine: RSA-4096 SHA-256
+                  </span>
+                  <span className="badge badge-violet" style={{ padding: '6px 12px', fontSize: '0.76rem' }}>
+                    📊 Observability Stack: Prometheus :9090 & Grafana :3000
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Prominent Interactive Suite Showcase Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '22px', marginBottom: '28px' }}>
+              {/* Card 1: Workstation & Idle Monitoring */}
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '24px',
+                  borderRadius: '12px',
+                  borderTop: '4px solid #10b981',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                }}
+                onClick={() => setActiveTab('workstation_monitoring')}
+              >
                 <div>
-                  <div className="kpi-title">Active Commercial Clients</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                    <div style={{ width: 48, height: 48, borderRadius: '12px', background: 'rgba(16, 185, 129, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Activity size={26} color="#10b981" />
+                    </div>
+                    <span className="badge badge-active">Live Telemetry</span>
+                  </div>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--text-primary)' }}>
+                    Workstation & Idle Monitoring
+                  </h3>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
+                    Real-time UltraViewer session detection, Win32 idle sensors, hardware performance metrics, and zero-config Prometheus scraping (:9182).
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>UltraViewer Tracker</span>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>Win32 Idle Sensor</span>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>Grafana Dashboard</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%', justifyContent: 'center', background: '#10b981', borderColor: '#10b981' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveTab('workstation_monitoring');
+                  }}
+                >
+                  <Activity size={15} /> Launch Workstation Monitor →
+                </button>
+              </div>
+
+              {/* Card 2: DLP Security */}
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '24px',
+                  borderRadius: '12px',
+                  borderTop: '4px solid #00f5d4',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                }}
+                onClick={() => setActiveTab('dlp_security')}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                    <div style={{ width: 48, height: 48, borderRadius: '12px', background: 'rgba(0, 245, 212, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Shield size={26} color="#00f5d4" />
+                    </div>
+                    <span className="badge badge-active" style={{ background: 'rgba(0, 245, 212, 0.2)', color: '#00f5d4' }}>Active Defense</span>
+                  </div>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--text-primary)' }}>
+                    DLP Security
+                  </h3>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
+                    Cross-browser Web Domain & URL Blocker (OS hosts engine), active remote session clipboard lockdown, file transfer shielding, USB restriction, and real-time incident audit feed.
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>Web Domain Blocker</span>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>Active Session Clipboard</span>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>USB Mass Storage Block</span>
+                    <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>Dedicated Endpoints</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveTab('dlp_security');
+                  }}
+                >
+                  <Shield size={15} /> Launch DLP Security Suite →
+                </button>
+              </div>
+
+              {/* Card 3: Admin Console */}
+              {isSuperAdmin && (
+                <div
+                  className="glass-panel"
+                  style={{
+                    padding: '24px',
+                    borderRadius: '12px',
+                    borderTop: '4px solid #a78bfa',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    transition: 'transform 0.2s ease, box-shadow 0.2s ease'
+                  }}
+                  onClick={() => setActiveTab('admin_console')}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                      <div style={{ width: 48, height: 48, borderRadius: '12px', background: 'rgba(167, 139, 250, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Settings size={26} color="#a78bfa" />
+                      </div>
+                      <span className="badge badge-violet">Governance Hub</span>
+                    </div>
+                    <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--text-primary)' }}>
+                      Admin Console
+                    </h3>
+                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
+                      Multi-tenant client management, date-to-date RSA-4096 offline cryptographic licensing, RBAC user role creation, and 1-click agent deployment bundles.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
+                      <span className="badge badge-violet" style={{ fontSize: '0.72rem' }}>Clients & Workstations</span>
+                      <span className="badge badge-violet" style={{ fontSize: '0.72rem' }}>RSA-4096 Studio</span>
+                      <span className="badge badge-violet" style={{ fontSize: '0.72rem' }}>User Management</span>
+                      <span className="badge badge-violet" style={{ fontSize: '0.72rem' }}>Deployments</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ width: '100%', justifyContent: 'center', background: '#8b5cf6', borderColor: '#8b5cf6' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveTab('admin_console');
+                    }}
+                  >
+                    <Settings size={15} /> Launch Admin Console →
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Executive Infrastructure & Fleet Health KPIs */}
+            <div className="kpi-grid">
+              <div className="glass-panel kpi-card" style={{ borderLeft: '3px solid var(--cyan-primary)' }}>
+                <div>
+                  <div className="kpi-title">Active Clients</div>
                   <div className="kpi-value">{clients.length}</div>
-                  <div className="kpi-subtext">Partum Softwares Active</div>
+                  <div className="kpi-subtext">Enterprise Tenants</div>
                 </div>
                 <div className="kpi-icon-wrapper"><Users size={24} /></div>
               </div>
 
               <div className="glass-panel kpi-card green">
                 <div>
-                  <div className="kpi-title">Supported Agent Modules</div>
-                  <div className="kpi-value">{agentCatalog.length} Modules</div>
-                  <div className="kpi-subtext">Windows (:9182) & Network (:9183)</div>
+                  <div className="kpi-title">Module Suite</div>
+                  <div className="kpi-value">{moduleCatalog.length} Modules</div>
+                  <div className="kpi-subtext">Core · DLP Guard · NetPulse</div>
                 </div>
-                <div className="kpi-icon-wrapper" style={{color: '#34d399'}}><Layers size={24} /></div>
+                <div className="kpi-icon-wrapper" style={{ color: '#10b981' }}><Layers size={24} /></div>
               </div>
 
-              <div className="glass-panel kpi-card purple">
+              <div className="glass-panel kpi-card blue">
                 <div>
-                  <div className="kpi-title">Partum Agreement</div>
-                  <div className="kpi-value">1 Year</div>
-                  <div className="kpi-subtext">Expires: Oct 22, 2027</div>
+                  <div className="kpi-title">Licensed Endpoints</div>
+                  <div className="kpi-value">{totalLicensedEndpoints}</div>
+                  <div className="kpi-subtext">Authorized Workstations</div>
                 </div>
-                <div className="kpi-icon-wrapper" style={{color: '#c084fc'}}><ShieldCheck size={24} /></div>
+                <div className="kpi-icon-wrapper" style={{ color: '#3b82f6' }}><Laptop size={24} /></div>
               </div>
 
-              <div className="glass-panel kpi-card amber">
+              <div className="glass-panel kpi-card gold">
                 <div>
-                  <div className="kpi-title">Authorized Workstation Quota</div>
-                  <div className="kpi-value">50 Cap</div>
-                  <div className="kpi-subtext">Air-Gapped Private LAN Quota</div>
+                  <div className="kpi-title">License Authority</div>
+                  <div className="kpi-value" style={{ fontSize: '1.15rem' }}>RSA-4096 · SHA-256</div>
+                  <div className="kpi-subtext">Cryptographic Offline Signer</div>
                 </div>
-                <div className="kpi-icon-wrapper" style={{color: '#fbbf24'}}><HardDrive size={24} /></div>
+                <div className="kpi-icon-wrapper" style={{ color: '#f59e0b' }}><ShieldCheck size={24} /></div>
               </div>
             </div>
-
-            {/* Zero-Leak Intranet Guarantee Banner */}
-            <div className="glass-panel" style={{padding: '18px 24px', marginBottom: '24px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '20px'}}>
-              <div style={{display: 'flex', alignItems: 'center', gap: '14px'}}>
-                <div style={{background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', padding: '10px', borderRadius: '8px'}}>
-                  <ShieldCheck size={26} />
-                </div>
-                <div>
-                  <h4 style={{fontSize: '0.98rem', fontWeight: 700, color: '#34d399', marginBottom: '2px'}}>
-                    Zero-Leak Private Intranet Architecture
-                  </h4>
-                  <p style={{fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: '1.4'}}>
-                    Client telemetry (idle times, UltraViewer sessions, ping) runs <b>100% inside client local networks (192.168.1.x)</b> on private Prometheus & Grafana hubs. Central SaaS governs commercial licensing and future agent modules without exposing private employee data to the Internet.
-                  </p>
-                </div>
-              </div>
-              <button 
-                className="btn btn-secondary" 
-                style={{whiteSpace: 'nowrap', fontSize: '0.8rem', padding: '8px 14px'}}
-                onClick={() => setActiveTab('deployments')}
-              >
-                Inspect Infrastructure →
-              </button>
-            </div>
-
-            <div className="section-header">
-              <div>
-                <h2 className="section-title">Current Client Deployment</h2>
-                <p className="section-subtitle">Real-time status of client commercial contracts and active license health</p>
-              </div>
-              <div style={{display: 'flex', gap: '10px'}}>
-                <button className="btn btn-secondary" onClick={() => setActiveTab('deployments')}>
-                  <Server size={16} /> Server Hub Directory
-                </button>
-                <button className="btn btn-primary" onClick={() => setShowOnboardModal(true)}>
-                  <Plus size={16} /> Onboard New Client
-                </button>
-              </div>
-            </div>
-
-            {/* Partum Softwares Main Card */}
-            {clients.map(c => (
-              <div key={c.id} className="glass-panel" style={{padding: '24px', marginBottom: '20px'}}>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px'}}>
-                  <div style={{display: 'flex', alignItems: 'center', gap: '12px'}}>
-                    <div style={{background: 'rgba(6, 182, 212, 0.15)', color: '#38bdf8', padding: '10px', borderRadius: '8px'}}>
-                      <Server size={22} />
-                    </div>
-                    <div>
-                      <h3 style={{fontSize: '1.25rem', fontWeight: 700}}>{c.name}</h3>
-                      <p style={{fontSize: '0.85rem', color: 'var(--text-muted)'}}>
-                        Internal Server: <code>{c.serverIp}</code> | Discovery Hub: Port <code>{c.discoveryPort}</code> | Grafana: Port <code>{c.grafanaPort}</code>
-                      </p>
-                    </div>
-                  </div>
-                  <div style={{display: 'flex', gap: '8px'}}>
-                    <button 
-                      className="btn btn-secondary"
-                      style={{padding: '6px 12px', fontSize: '0.82rem'}}
-                      onClick={() => {
-                        setLicenseForm({
-                          clientName: c.name,
-                          clientId: c.id,
-                          durationPreset: "365",
-                          startDate: c.startDate,
-                          endDate: c.endDate,
-                          maxWorkstations: c.maxWorkstations,
-                          selectedAgents: c.enabledAgents || ["ideal_windows", "network_monitor"]
-                        });
-                        setGeneratedLicense(null);
-                        setShowIssueModal(true);
-                      }}
-                    >
-                      <KeyRound size={14} /> Issue / Renew License
-                    </button>
-                    <span className="status-pill online">
-                      <span className="dot-pulse"></span> Active Agreement
-                    </span>
-                  </div>
-                </div>
-
-                {/* Licensed Agent Modules Chips */}
-                <div style={{display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap'}}>
-                  <span style={{fontSize: '0.8rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 600}}>Licensed Agents:</span>
-                  <span className="status-pill" style={{background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.25)'}}>
-                    <Laptop size={13} /> Ideal Windows Agent (:9182)
-                  </span>
-                  <span className="status-pill" style={{background: 'rgba(168, 85, 247, 0.12)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.25)'}}>
-                    <Network size={13} /> Network Monitoring Agent (:9183)
-                  </span>
-                  <span className="status-pill" style={{background: 'rgba(16, 185, 129, 0.12)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.25)'}}>
-                    <Radio size={13} /> On-Premise Discovery Hub (:8088)
-                  </span>
-                </div>
-
-                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px'}}>
-                  <div>
-                    <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase'}}>Client ID</span>
-                    <div style={{fontWeight: 600, fontSize: '0.95rem'}}><code>{c.id}</code></div>
-                  </div>
-                  <div>
-                    <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase'}}>Contract Validity</span>
-                    <div style={{fontWeight: 600, fontSize: '0.95rem', color: '#34d399'}}>
-                      {c.startDate} → {c.endDate}
-                    </div>
-                  </div>
-                  <div>
-                    <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase'}}>Workstations Cap</span>
-                    <div style={{fontWeight: 600, fontSize: '0.95rem'}}>{c.maxWorkstations} Endpoints Allowed</div>
-                  </div>
-                  <div>
-                    <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase'}}>Cryptographic Integrity</span>
-                    <div style={{fontWeight: 600, fontSize: '0.95rem', color: '#38bdf8'}}>RSA-4096 Digitally Signed</div>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         )}
 
-        {/* TAB 2: CLIENTS & LICENSES (UNIFIED) */}
-        {activeTab === 'clients_licenses' && (
+        {/* WORKSTATION & IDLE MONITORING TAB */}
+        {(activeTab === 'workstation_monitoring' || activeTab === 'overview') && (
+          <WorkstationMonitoringPanel
+            onNavigateToDlp={() => setActiveTab('dlp_security')}
+            onNavigateToAdmin={() => setActiveTab('admin_console')}
+          />
+        )}
+
+        {/* DLP SECURITY TAB */}
+        {(activeTab === 'dlp_security' || activeTab === 'live_fleet') && (
+          <LiveFleetDlpPanel isReadOnly={!isSuperAdmin} />
+        )}
+
+        {/* MODULE 3: ADMIN CONSOLE (CONSOLIDATED HUB) */}
+        {activeTab === 'admin_console' && isSuperAdmin && (
           <div>
+            <div
+              className="admin-subtabs"
+              style={{
+                display: 'flex',
+                gap: '8px',
+                marginBottom: '20px',
+                flexWrap: 'wrap',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingBottom: '12px'
+              }}
+            >
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'clients' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('clients')}
+              >
+                <Users size={15} /> Clients & Workstations ({clients.length})
+              </button>
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'license_studio' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('license_studio')}
+              >
+                <KeyRound size={15} /> RSA-4096 License Studio
+              </button>
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'users' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('users')}
+              >
+                <UserCheck size={15} /> User Management & RBAC
+              </button>
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'deployments' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('deployments')}
+              >
+                <Server size={15} /> Deployments & Installers
+              </button>
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'module_catalog' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('module_catalog')}
+              >
+                <Boxes size={15} /> Module Catalog ({moduleCatalog.length})
+              </button>
+              <button
+                type="button"
+                className={`btn ${adminSubTab === 'grafana_links' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAdminSubTab('grafana_links')}
+              >
+                <BarChart3 size={15} /> Grafana Observability Hub
+              </button>
+            </div>
+
+            {/* Sub-tab 1: Clients & Workstations */}
+            {adminSubTab === 'clients' && (
+          <div className="glass-panel">
             <div className="section-header">
-              <div>
-                <h2 className="section-title">Client Portfolio & License Governance</h2>
-                <p className="section-subtitle">Manage client agreements, seat quotas, and issue RSA-4096 signed tamper-proof licenses</p>
-              </div>
+              <h2 className="section-title"><Users size={18} color="#00f5d4" /> Client Organizations & License Registry</h2>
               <button className="btn btn-primary" onClick={() => setShowOnboardModal(true)}>
                 <Plus size={16} /> Onboard New Client
               </button>
             </div>
 
-            <div className="table-container">
-              <table>
+            <div className="table-wrapper">
+              <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Client Organization</th>
-                    <th>Client ID</th>
-                    <th>Licensed Agent Modules</th>
-                    <th>Contract Start</th>
-                    <th>Contract Expiry</th>
-                    <th>Workstation Limit</th>
-                    <th>License Status</th>
+                    <th>Client Name</th>
+                    <th>Client Code</th>
+                    <th>Client Password</th>
+                    <th>License Period</th>
+                    <th>Endpoints</th>
+                    <th>Modules</th>
+                    <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {clients.map(client => (
-                    <tr key={client.id}>
-                      <td>
-                        <div style={{fontWeight: 700}}>{client.name}</div>
-                        <div style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>Server: {client.serverIp}</div>
-                      </td>
-                      <td><code>{client.id}</code></td>
-                      <td>
-                        <div style={{display: 'flex', flexDirection: 'column', gap: '4px'}}>
-                          <span style={{fontSize: '0.75rem', color: '#38bdf8'}}>🖥️ Windows Agent (:9182)</span>
-                          <span style={{fontSize: '0.75rem', color: '#c084fc'}}>🌐 Network Agent (:9183)</span>
-                        </div>
-                      </td>
-                      <td>{client.startDate}</td>
-                      <td>
-                        <b style={{color: '#34d399'}}>{client.endDate}</b>
-                      </td>
-                      <td>{client.maxWorkstations} Workstations</td>
-                      <td>
-                        <span className="status-pill online">
-                          ● Active (1 Yr)
-                        </span>
-                      </td>
-                      <td>
-                        <button 
-                          className="btn btn-secondary" 
-                          style={{padding: '6px 12px', fontSize: '0.8rem'}}
-                          onClick={() => {
-                            setLicenseForm({
-                              clientName: client.name,
-                              clientId: client.id,
-                              durationPreset: "365",
-                              startDate: client.startDate,
-                              endDate: client.endDate,
-                              maxWorkstations: client.maxWorkstations,
-                              selectedAgents: client.enabledAgents || ["ideal_windows", "network_monitor"]
-                            });
-                            setGeneratedLicense(null);
-                            setShowIssueModal(true);
-                          }}
-                        >
-                          <KeyRound size={13} /> Issue / Renew License
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {clients.map((client) => {
+                    const status = getClientStatus(client.endDate);
+                    const isRevealed = !!revealedPasswords[client.id];
+                    return (
+                      <tr key={client.id}>
+                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{client.name}</td>
+                        <td className="text-mono" style={{ fontSize: '0.8rem', color: 'var(--cyan-primary)' }}>{client.id}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span className="text-mono" style={{ fontSize: '0.78rem' }}>
+                              {isRevealed ? client.clientPassword : '••••••••••••'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleRevealPassword(client.id)}
+                              className="btn btn-secondary"
+                              style={{ padding: '4px 6px' }}
+                              title={isRevealed ? 'Hide password' : 'Show password'}
+                            >
+                              {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                            </button>
+                          </div>
+                        </td>
+                        <td className="text-mono" style={{ fontSize: '0.78rem' }}>
+                          {client.startDate} → {client.endDate}
+                        </td>
+                        <td>{client.maxWorkstations}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            {client.enabledModules.map((m) => (
+                              <span
+                                key={m}
+                                className={`badge ${
+                                  m === 'sparklock_core' ? 'badge-active' : m === 'sparklock_dlp_guard' ? 'badge-info' : 'badge-violet'
+                                }`}
+                              >
+                                {m === 'sparklock_core' ? 'Core' : m === 'sparklock_dlp_guard' ? 'DLP' : 'NetPulse'}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${status === 'active' ? 'badge-active' : 'badge-expired'}`}>
+                            {status === 'active' ? '● Active' : '● Expired'}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              className="btn btn-primary"
+                              style={{ 
+                                padding: '6px 10px', 
+                                fontSize: '0.76rem',
+                                background: 'linear-gradient(135deg, #00f5d4 0%, #00b4d8 100%)',
+                                color: '#041019',
+                                fontWeight: 700,
+                                border: 'none'
+                              }}
+                              title={`Download Pre-Licensed 1-Click Installer Bundle (.zip) for ${client.name}`}
+                              onClick={async () => {
+                                try {
+                                  await downloadPreLicensedClientBundle(client, showToast);
+                                } catch (err) {
+                                  showToast(`Error: ${err.message}`, true);
+                                }
+                              }}
+                            >
+                              <Download size={13} /> Installer (.zip)
+                            </button>
+                            <button
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 10px', fontSize: '0.76rem' }}
+                              onClick={() => openLicenseStudioForClient(client)}
+                            >
+                              <KeyRound size={13} /> Issue License
+                            </button>
+                            <button
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 10px', fontSize: '0.76rem' }}
+                              title="Client editing coming in Phase 2"
+                              onClick={() => showToast(`Edit modal for ${client.name} scheduled for Phase 2`)}
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          </div>
-        )}
 
-        {/* TAB 3: CLIENT INFRASTRUCTURE & DEPLOYMENTS (RESTRUCTURED) */}
-        {activeTab === 'deployments' && (
-          <div>
-            <div className="section-header">
-              <div>
-                <h2 className="section-title">Client Infrastructure & Server Hubs</h2>
-                <p className="section-subtitle">
-                  Centrally oversee on-premise monitoring hubs, private network services, and workstation rollout artifacts
-                </p>
+            <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(0, 245, 212, 0.05)', border: '1px solid rgba(0, 245, 212, 0.25)', borderRadius: '10px' }}>
+              <div style={{ fontWeight: 700, color: '#00f5d4', marginBottom: '6px', fontSize: '0.92rem' }}>
+                Cross-Platform Agent Deployment (Windows 7/10/11 · Linux · macOS)
               </div>
-            </div>
-
-            {/* Private LAN Architecture Callout */}
-            <div className="glass-panel" style={{padding: '20px 24px', marginBottom: '28px', borderLeft: '4px solid var(--accent-cyan)'}}>
-              <div style={{display: 'flex', alignItems: 'flex-start', gap: '14px'}}>
-                <Info size={22} color="var(--accent-cyan)" style={{flexShrink: 0, marginTop: '2px'}} />
-                <div>
-                  <h4 style={{fontSize: '1rem', fontWeight: 700, marginBottom: '4px'}}>
-                    Why Live Telemetry is Kept Inside Client Private Networks (Zero-Leak Security)
-                  </h4>
-                  <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.6'}}>
-                    Workstation agents run inside the client's corporate LAN (<code>192.168.1.x</code>). To uphold enterprise privacy and prevent data leakage:
-                    <br />
-                    1. <b>Zero Public Exposure:</b> No live employee metrics or UltraViewer states are sent outside the company firewall.
-                    <br />
-                    2. <b>On-Premise Discovery Hub:</b> The local Prometheus server (<code>192.168.1.101:9090</code>) scrapes directly from workstation agents on the local LAN.
-                    <br />
-                    3. <b>Central Management Role:</b> This Central Portal manages <b>commercial licensing, client contracts, software packages, and multi-agent capabilities</b> while allowing internal IT to view dashboards securely on their internal Grafana instance.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Client Infrastructure Cards */}
-            {clients.map(client => (
-              <div key={client.id} className="glass-panel" style={{padding: '24px', marginBottom: '28px'}}>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '12px'}}>
-                  <div>
-                    <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
-                      <Server size={24} color="var(--accent-cyan)" />
-                      <h3 style={{fontSize: '1.3rem', fontWeight: 700}}>{client.name} — Infrastructure Profile</h3>
-                    </div>
-                    <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px'}}>
-                      Network Environment: <b>{client.networkType}</b> | Primary Host: <code>{client.serverIp}</code>
-                    </p>
-                  </div>
-                  <div style={{display: 'flex', gap: '10px'}}>
-                    <button 
-                      className="btn btn-secondary"
-                      style={{padding: '8px 14px', fontSize: '0.82rem'}}
-                      onClick={() => testServerReachability(client)}
-                      disabled={testStatus[client.id]?.loading}
-                    >
-                      <RefreshCw size={14} className={testStatus[client.id]?.loading ? 'dot-pulse' : ''} />
-                      {testStatus[client.id]?.loading ? "Testing LAN..." : "Test Local Connectivity"}
-                    </button>
-                    <span className="status-pill online">
-                      ● Linux Server Provisioned
-                    </span>
-                  </div>
-                </div>
-
-                {/* Connectivity test feedback banner */}
-                {testStatus[client.id] && (
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    marginBottom: '20px',
-                    fontSize: '0.85rem',
-                    background: testStatus[client.id].success ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.1)',
-                    border: `1px solid ${testStatus[client.id].success ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.25)'}`,
-                    color: testStatus[client.id].success ? '#34d399' : '#fca5a5'
-                  }}>
-                    {testStatus[client.id].message}
-                  </div>
-                )}
-
-                {/* Service Endpoints Grid */}
-                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '24px'}}>
-                  {/* Discovery Hub Card */}
-                  <div style={{background: 'rgba(0,0,0,0.25)', padding: '18px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
-                      <div style={{fontWeight: 700, fontSize: '0.95rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                        <Radio size={16} /> Discovery Hub & Registry
-                      </div>
-                      <span className="status-pill online" style={{fontSize: '0.72rem', padding: '3px 8px'}}>Port {client.discoveryPort}</span>
-                    </div>
-                    <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px', lineHeight: '1.4'}}>
-                      Prometheus HTTP_SD targets engine, RSA-4096 license guard, and target management service.
-                    </p>
-                    <div style={{fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '12px'}}>
-                      URL: <code>http://{client.serverIp}:{client.discoveryPort}/</code>
-                    </div>
-                    <a 
-                      href={`http://${client.serverIp}:${client.discoveryPort}/`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="btn btn-secondary"
-                      style={{width: '100%', justifyContent: 'center', fontSize: '0.8rem', textDecoration: 'none'}}
-                    >
-                      <ExternalLink size={14} /> Open Internal Hub
-                    </a>
-                  </div>
-
-                  {/* Grafana Dashboard Card */}
-                  <div style={{background: 'rgba(0,0,0,0.25)', padding: '18px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
-                      <div style={{fontWeight: 700, fontSize: '0.95rem', color: '#c084fc', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                        <Activity size={16} /> Grafana Telemetry Portal
-                      </div>
-                      <span className="status-pill" style={{fontSize: '0.72rem', padding: '3px 8px', background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc'}}>Port {client.grafanaPort}</span>
-                    </div>
-                    <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px', lineHeight: '1.4'}}>
-                      Real-time dashboard for employee mouse/keyboard idle time, UltraViewer sessions, and CPU/RAM charts.
-                    </p>
-                    <div style={{fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '12px'}}>
-                      URL: <code>http://{client.serverIp}:{client.grafanaPort}/</code>
-                    </div>
-                    <a 
-                      href={`http://${client.serverIp}:${client.grafanaPort}/`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="btn btn-secondary"
-                      style={{width: '100%', justifyContent: 'center', fontSize: '0.8rem', textDecoration: 'none'}}
-                    >
-                      <ExternalLink size={14} /> Open Grafana
-                    </a>
-                  </div>
-
-                  {/* Prometheus Engine Card */}
-                  <div style={{background: 'rgba(0,0,0,0.25)', padding: '18px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px'}}>
-                      <div style={{fontWeight: 700, fontSize: '0.95rem', color: '#fb923c', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                        <Layers size={16} /> Prometheus Scraper
-                      </div>
-                      <span className="status-pill" style={{fontSize: '0.72rem', padding: '3px 8px', background: 'rgba(251, 146, 60, 0.15)', color: '#fb923c'}}>Port {client.prometheusPort}</span>
-                    </div>
-                    <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px', lineHeight: '1.4'}}>
-                      Scrapes workstations every 10 seconds via HTTP Service Discovery without requiring manual server edits.
-                    </p>
-                    <div style={{fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '12px'}}>
-                      URL: <code>http://{client.serverIp}:{client.prometheusPort}/classic/targets</code>
-                    </div>
-                    <a 
-                      href={`http://${client.serverIp}:${client.prometheusPort}/classic/targets`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="btn btn-secondary"
-                      style={{width: '100%', justifyContent: 'center', fontSize: '0.8rem', textDecoration: 'none'}}
-                    >
-                      <ExternalLink size={14} /> Open Prometheus Targets
-                    </a>
-                  </div>
-                </div>
-
-                {/* Standalone Workstation Rollout Package */}
-                <div style={{background: 'rgba(0,0,0,0.3)', padding: '20px', borderRadius: '12px', border: '1px solid rgba(56, 189, 248, 0.2)'}}>
-                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px'}}>
-                    <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
-                      <div style={{background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', padding: '8px', borderRadius: '8px'}}>
-                        <Download size={20} />
-                      </div>
-                      <div>
-                        <h4 style={{fontSize: '1.05rem', fontWeight: 700}}>Zero-Dependency Workstation Rollout Package</h4>
-                        <p style={{fontSize: '0.8rem', color: 'var(--text-muted)'}}>
-                          Single-click installation bundle for 33+ client machines (No .NET installation required)
-                        </p>
-                      </div>
-                    </div>
-                    <a 
-                      href={client.installerUrl}
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="btn btn-primary"
-                      style={{padding: '8px 16px', fontSize: '0.85rem', textDecoration: 'none'}}
-                    >
-                      <Download size={15} /> Download Standalone Package (30.2 MB)
-                    </a>
-                  </div>
-
-                  {/* Package contents & Rollout Guide */}
-                  <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', fontSize: '0.82rem', color: 'var(--text-muted)'}}>
-                    <div style={{background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '8px'}}>
-                      <b style={{color: '#f8fafc', display: 'block', marginBottom: '4px'}}>📦 Package Inclusions:</b>
-                      <ul style={{paddingLeft: '16px', lineHeight: '1.6'}}>
-                        <li><code>NitechSparkWindowsAgent.exe</code> (Self-contained x64 runtime)</li>
-                        <li><code>license.lic</code> (Partum Softwares RSA-4096 Signed)</li>
-                        <li><code>appsettings.json</code> (Pre-configured to <code>{client.serverIp}:8088</code>)</li>
-                        <li><code>INSTALL-SERVICE.bat</code> & <code>UNINSTALL-SERVICE.bat</code></li>
-                      </ul>
-                    </div>
-
-                    <div style={{background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '8px'}}>
-                      <b style={{color: '#f8fafc', display: 'block', marginBottom: '4px'}}>⚡ 30-Second Installation Steps:</b>
-                      <ol style={{paddingLeft: '16px', lineHeight: '1.6'}}>
-                        <li>Download <code>Partum-Agent-Installer.zip</code> on the client workstation.</li>
-                        <li>Extract to <code>C:\NitechSparkAgent\</code>.</li>
-                        <li>Right-click <code>INSTALL-SERVICE.bat</code> ➔ <b>Run as administrator</b>.</li>
-                        <li>Agent automatically starts on boot and reports to the local server.</li>
-                      </ol>
-                    </div>
-
-                    <div style={{background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '8px'}}>
-                      <b style={{color: '#f8fafc', display: 'block', marginBottom: '4px'}}>🔍 UltraViewer Detection Reference:</b>
-                      <ul style={{paddingLeft: '16px', lineHeight: '1.6'}}>
-                        <li><code>process_running == 0</code>: Employee closed UltraViewer.</li>
-                        <li><code>process_running == 1, session_active == 0</code>: Open & Waiting (Idle).</li>
-                        <li><code>session_active == 1</code>: <b>Active Remote Technician Connection</b>.</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* TAB 4: AGENT CATALOG & SDK (FUTURE EXPANSION) */}
-        {activeTab === 'agent_catalog' && (
-          <div>
-            <div className="section-header">
-              <div>
-                <h2 className="section-title">Agent Catalog & Integration Hub</h2>
-                <p className="section-subtitle">Manage agent types, inspect supported capabilities, and integrate future agent modules</p>
-              </div>
-              <button className="btn btn-primary" onClick={() => setShowAddAgentModal(true)}>
-                <Plus size={16} /> Register New Agent Module
-              </button>
-            </div>
-
-            {/* Agent Cards Grid */}
-            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '32px'}}>
-              {agentCatalog.map(agent => (
-                <div key={agent.id} className="glass-panel" style={{padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'}}>
-                  <div>
-                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px'}}>
-                      <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
-                        <div style={{background: 'rgba(6, 182, 212, 0.15)', color: '#38bdf8', padding: '10px', borderRadius: '8px'}}>
-                          {agent.id === 'network_monitor' ? <Network size={22} /> : (agent.id === 'linux_server_agent' ? <Server size={22} /> : <Laptop size={22} />)}
-                        </div>
-                        <div>
-                          <h3 style={{fontSize: '1.1rem', fontWeight: 700}}>{agent.name}</h3>
-                          <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase'}}>{agent.category}</span>
-                        </div>
-                      </div>
-                      <span className="status-pill online">Port {agent.defaultPort}</span>
-                    </div>
-
-                    <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: '1.5'}}>
-                      {agent.description}
-                    </p>
-
-                    <div style={{marginBottom: '16px'}}>
-                      <span style={{fontSize: '0.75rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 600, display: 'block', marginBottom: '6px'}}>Key Capabilities:</span>
-                      <ul style={{fontSize: '0.8rem', color: 'var(--text-muted)', paddingLeft: '18px', lineHeight: '1.7'}}>
-                        {agent.features.map((f, i) => (
-                          <li key={i}>{f}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div style={{borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <div style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>
-                      Job: <code>{agent.job}</code>
-                    </div>
-                    {agent.id === 'ideal_windows' || agent.id === 'network_monitor' ? (
-                      <span className="status-pill online" style={{fontSize: '0.78rem', padding: '4px 10px'}}>
-                        <CheckCircle2 size={13} /> Active Module
-                      </span>
-                    ) : (
-                      <button 
-                        className="btn btn-primary" 
-                        style={{padding: '6px 12px', fontSize: '0.8rem'}}
-                        onClick={() => copyIntegrationPrompt(agent)}
-                      >
-                        {copiedPromptId === agent.id ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
-                        {copiedPromptId === agent.id ? "Prompt Copied!" : "Copy Integration Prompt"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Quick Integration Instructions */}
-            <div className="glass-panel" style={{padding: '24px'}}>
-              <h3 style={{fontSize: '1.15rem', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                <Code2 size={20} color="var(--accent-cyan)" /> How to Integrate Any Future Agent in 3 Simple Steps
-              </h3>
-              <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '16px'}}>
-                Our central architecture is completely modular. To connect any future agent (e.g. Linux Agent, Database Agent, Security Agent) to our Discovery Hub:
-              </p>
-              
-              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px'}}>
-                <div style={{background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)'}}>
-                  <div style={{fontSize: '0.8rem', fontWeight: 700, color: '#38bdf8', marginBottom: '4px'}}>Step 1: Pick Scrape Port</div>
-                  <p style={{fontSize: '0.8rem', color: 'var(--text-muted)'}}>Choose an available port (e.g. 9184, 9185) for your agent's Prometheus /metrics endpoint.</p>
-                </div>
-                <div style={{background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)'}}>
-                  <div style={{fontSize: '0.8rem', fontWeight: 700, color: '#34d399', marginBottom: '4px'}}>Step 2: Add AutoRegistrationService</div>
-                  <p style={{fontSize: '0.8rem', color: 'var(--text-muted)'}}>Include the standard registration heartbeat to <code>http://192.168.1.101:8088/api/register</code>.</p>
-                </div>
-                <div style={{background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)'}}>
-                  <div style={{fontSize: '0.8rem', fontWeight: 700, color: '#c084fc', marginBottom: '4px'}}>Step 3: Add LicenseValidator</div>
-                  <p style={{fontSize: '0.8rem', color: 'var(--text-muted)'}}>Drop in <code>LicenseValidator.cs</code> with the vendor public key to verify client licenses.</p>
-                </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong>Windows 7 SP1+ / 10 / 11:</strong> Extract <code>NiteOps-Agent-Installer.zip</code> and run <code>install-agent.bat</code> (or run <code>NitechSpark.MonitoringAgent.exe</code>).<br />
+                <strong>Linux &amp; macOS (.NET 8):</strong> Run <code>bash deploy/cross-platform/install-linux-mac.sh</code> or execute <code>dotnet run -c Release -f net8.0</code> inside <code>src/NitechSpark.MonitoringAgent</code>.
               </div>
             </div>
           </div>
         )}
 
-      </main>
+        {/* Sub-tab 2: License Studio */}
+        {adminSubTab === 'license_studio' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', gap: '20px', alignItems: 'start' }}>
+            {/* Left Side: License Builder (60%) */}
+            <div className="glass-panel">
+              <div className="section-header">
+                <h2 className="section-title"><KeyRound size={18} color="#00f5d4" /> Date-to-Date Cryptographic License Studio</h2>
+                <span className="badge badge-warning">RSA-4096 PSS</span>
+              </div>
 
-      {/* MODAL: ISSUE / RENEW LICENSE */}
-      {showIssueModal && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{maxWidth: '620px'}}>
-            <div className="modal-header">
-              <h3 style={{fontSize: '1.2rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px'}}>
-                <KeyRound size={20} color="var(--accent-cyan)" /> Issue Cryptographic License
-              </h3>
-              <button 
-                onClick={() => setShowIssueModal(false)}
-                style={{background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', fontSize: '1.2rem'}}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="modal-body">
-              {!generatedLicense ? (
-                <form onSubmit={handleSignLicense}>
-                  <div className="form-group">
-                    <label className="form-label">Client Name</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      value={licenseForm.clientName}
-                      onChange={e => setLicenseForm({...licenseForm, clientName: e.target.value})}
-                      required
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Client ID (Unique)</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      value={licenseForm.clientId}
-                      onChange={e => setLicenseForm({...licenseForm, clientId: e.target.value})}
-                      required
-                    />
-                  </div>
-
-                  {/* Included Agents Selection */}
-                  <div className="form-group">
-                    <label className="form-label">Select Licensed Agent Modules</label>
-                    <div style={{display: 'flex', gap: '12px', flexWrap: 'wrap'}}>
-                      {agentCatalog.map(agent => (
-                        <label key={agent.id} style={{display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer', background: 'rgba(255,255,255,0.04)', padding: '6px 12px', borderRadius: '6px'}}>
-                          <input 
-                            type="checkbox" 
-                            checked={licenseForm.selectedAgents.includes(agent.id)}
-                            onChange={e => {
-                              if (e.target.checked) {
-                                setLicenseForm({ ...licenseForm, selectedAgents: [...licenseForm.selectedAgents, agent.id] });
-                              } else {
-                                setLicenseForm({ ...licenseForm, selectedAgents: licenseForm.selectedAgents.filter(id => id !== agent.id) });
-                              }
-                            }}
-                          />
-                          <span>{agent.name} (:{agent.defaultPort})</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Duration Selection */}
-                  <div className="form-group">
-                    <label className="form-label">License Duration Period</label>
-                    <div style={{display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '12px'}}>
-                      {[
-                        { label: '1 Month', value: '30' },
-                        { label: '3 Months', value: '90' },
-                        { label: '6 Months', value: '180' },
-                        { label: '1 Year', value: '365' },
-                        { label: 'Custom', value: 'custom' }
-                      ].map(p => (
-                        <button
-                          key={p.value}
-                          type="button"
-                          className={`btn ${licenseForm.durationPreset === p.value ? 'btn-primary' : 'btn-secondary'}`}
-                          style={{padding: '8px 4px', fontSize: '0.8rem', justifyContent: 'center'}}
-                          onClick={() => handleDurationPresetChange(p.value, false)}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px'}}>
-                      <div>
-                        <label style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>Start Date</label>
-                        <input 
-                          type="date" 
-                          className="form-input" 
-                          value={licenseForm.startDate}
-                          onChange={e => setLicenseForm({...licenseForm, startDate: e.target.value})}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>End Date (Accurate Expiry)</label>
-                        <input 
-                          type="date" 
-                          className="form-input" 
-                          value={licenseForm.endDate}
-                          onChange={e => setLicenseForm({...licenseForm, endDate: e.target.value})}
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Workstation Seat Limit</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
-                      value={licenseForm.maxWorkstations}
-                      onChange={e => setLicenseForm({...licenseForm, maxWorkstations: e.target.value})}
-                      required
-                    />
-                  </div>
-
-                  <button 
-                    type="submit" 
-                    className="btn btn-primary" 
-                    style={{width: '100%', justifyContent: 'center', marginTop: '10px'}}
-                    disabled={isGenerating}
+              <form onSubmit={handleSignLicense}>
+                <div className="form-group">
+                  <label className="form-label">Select Client</label>
+                  <select
+                    className="form-select"
+                    value={licenseForm.clientId}
+                    onChange={(e) => handleSelectClientForLicense(e.target.value)}
                   >
-                    {isGenerating ? <RefreshCw className="dot-pulse" size={16} /> : <ShieldCheck size={16} />}
-                    {isGenerating ? "Signing RSA-4096..." : "Sign & Generate .lic File"}
-                  </button>
-                </form>
-              ) : (
-                <div>
-                  <div className="notice-box security">
-                    <ShieldCheck size={20} style={{flexShrink: 0}} />
-                    <div>
-                      <b>License Successfully Signed & Sealed</b>
-                      <div style={{fontSize: '0.82rem', marginTop: '2px'}}>
-                        Valid for <b>{generatedLicense.license_data.client_name}</b> from <b>{generatedLicense.license_data.issued_at_utc.split('T')[0]}</b> to <b>{generatedLicense.license_data.expires_at_utc.split('T')[0]}</b> ({generatedLicense.license_data.valid_days} days).
-                      </div>
-                    </div>
-                  </div>
-
-                  <pre className="code-preview">
-                    {JSON.stringify(generatedLicense, null, 2)}
-                  </pre>
-
-                  <div style={{display: 'flex', gap: '10px', marginTop: '18px'}}>
-                    <button className="btn btn-secondary" onClick={handleCopy} style={{flex: 1, justifyContent: 'center'}}>
-                      {isCopied ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
-                      {isCopied ? "Copied" : "Copy JSON"}
-                    </button>
-                    <button className="btn btn-success" onClick={handleDownload} style={{flex: 1, justifyContent: 'center'}}>
-                      <Download size={15} /> Download .lic File
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="modal-footer">
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
-                onClick={() => {
-                  setShowIssueModal(false);
-                  setGeneratedLicense(null);
-                }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: ONBOARD NEW CLIENT */}
-      {showOnboardModal && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h3 style={{fontSize: '1.2rem', fontWeight: 700}}>Onboard New Client Organization</h3>
-              <button 
-                onClick={() => setShowOnboardModal(false)}
-                style={{background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', fontSize: '1.2rem'}}
-              >
-                ✕
-              </button>
-            </div>
-            
-            <form onSubmit={handleOnboardSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">Client Organization Name</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="e.g. Acme Softwares"
-                    value={onboardForm.clientName}
-                    onChange={e => setOnboardForm({...onboardForm, clientName: e.target.value})}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Client Identifier (Unique ID)</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="e.g. ACME-002"
-                    value={onboardForm.clientId}
-                    onChange={e => setOnboardForm({...onboardForm, clientId: e.target.value})}
-                    required
-                  />
-                </div>
-
-                {/* Agents to Enable */}
-                <div className="form-group">
-                  <label className="form-label">Select Agent Modules for this Client</label>
-                  <div style={{display: 'flex', gap: '12px', flexWrap: 'wrap'}}>
-                    {agentCatalog.map(agent => (
-                      <label key={agent.id} style={{display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', cursor: 'pointer', background: 'rgba(255,255,255,0.04)', padding: '6px 12px', borderRadius: '6px'}}>
-                        <input 
-                          type="checkbox" 
-                          checked={onboardForm.selectedAgents.includes(agent.id)}
-                          onChange={e => {
-                            if (e.target.checked) {
-                              setOnboardForm({ ...onboardForm, selectedAgents: [...onboardForm.selectedAgents, agent.id] });
-                            } else {
-                              setOnboardForm({ ...onboardForm, selectedAgents: onboardForm.selectedAgents.filter(id => id !== agent.id) });
-                            }
-                          }}
-                        />
-                        <span>{agent.name} (:{agent.defaultPort})</span>
-                      </label>
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.id})
+                      </option>
                     ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Organization Name</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={licenseForm.clientName}
+                      onChange={(e) => setLicenseForm((prev) => ({ ...prev, clientName: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Client Code</label>
+                    <input
+                      type="text"
+                      className="form-input text-mono"
+                      value={licenseForm.clientId}
+                      readOnly
+                      style={{ opacity: 0.8 }}
+                    />
                   </div>
                 </div>
 
-                {/* Duration Presets */}
                 <div className="form-group">
-                  <label className="form-label">Initial Agreement Period</label>
-                  <div style={{display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '12px'}}>
+                  <label className="form-label">License Duration Presets</label>
+                  <div className="duration-presets">
                     {[
-                      { label: '1 Month', value: '30' },
-                      { label: '3 Months', value: '90' },
-                      { label: '6 Months', value: '180' },
-                      { label: '1 Year', value: '365' },
-                      { label: 'Custom', value: 'custom' }
-                    ].map(p => (
+                      { id: '1M', label: '1 Month' },
+                      { id: '3M', label: '3 Months' },
+                      { id: '6M', label: '6 Months' },
+                      { id: '1Y', label: '1 Year' },
+                      { id: 'Custom', label: 'Custom Date-to-Date' }
+                    ].map((p) => (
                       <button
-                        key={p.value}
+                        key={p.id}
                         type="button"
-                        className={`btn ${onboardForm.durationPreset === p.value ? 'btn-primary' : 'btn-secondary'}`}
-                        style={{padding: '8px 4px', fontSize: '0.8rem', justifyContent: 'center'}}
-                        onClick={() => handleDurationPresetChange(p.value, true)}
+                        className={`preset-btn ${licenseForm.durationPreset === p.id ? 'active' : ''}`}
+                        onClick={() => handleDurationPreset(p.id)}
                       >
                         {p.label}
                       </button>
                     ))}
                   </div>
+                </div>
 
-                  <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px'}}>
-                    <div>
-                      <label style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>Start Date</label>
-                      <input 
-                        type="date" 
-                        className="form-input" 
-                        value={onboardForm.startDate}
-                        onChange={e => setOnboardForm({...onboardForm, startDate: e.target.value})}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label style={{fontSize: '0.78rem', color: 'var(--text-dim)'}}>End Date</label>
-                      <input 
-                        type="date" 
-                        className="form-input" 
-                        value={onboardForm.endDate}
-                        onChange={e => setOnboardForm({...onboardForm, endDate: e.target.value})}
-                        required
-                      />
-                    </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Start Date</label>
+                    <input
+                      type="date"
+                      className="form-input text-mono"
+                      value={licenseForm.startDate}
+                      onChange={(e) =>
+                        setLicenseForm((prev) => ({ ...prev, durationPreset: 'Custom', startDate: e.target.value }))
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">End Date</label>
+                    <input
+                      type="date"
+                      className="form-input text-mono"
+                      value={licenseForm.endDate}
+                      onChange={(e) =>
+                        setLicenseForm((prev) => ({ ...prev, durationPreset: 'Custom', endDate: e.target.value }))
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Max Endpoints</label>
+                    <input
+                      type="number"
+                      min="1"
+                      className="form-input"
+                      value={licenseForm.maxEndpoints}
+                      onChange={(e) => setLicenseForm((prev) => ({ ...prev, maxEndpoints: e.target.value }))}
+                      required
+                    />
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Allowed Workstations Capacity</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={onboardForm.maxWorkstations}
-                    onChange={e => setOnboardForm({...onboardForm, maxWorkstations: e.target.value})}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Client LAN Server IP Address</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="e.g. 192.168.1.150"
-                    value={onboardForm.serverIp}
-                    onChange={e => setOnboardForm({...onboardForm, serverIp: e.target.value})}
-                  />
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowOnboardModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Proceed to License Issuance
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: REGISTER NEW AGENT MODULE */}
-      {showAddAgentModal && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h3 style={{fontSize: '1.2rem', fontWeight: 700}}>Register New Agent Module</h3>
-              <button 
-                onClick={() => setShowAddAgentModal(false)}
-                style={{background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', fontSize: '1.2rem'}}
-              >
-                ✕
-              </button>
-            </div>
-            
-            <form onSubmit={handleAddAgentSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">Agent Module Name</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="e.g. PostgreSQL Database Agent"
-                    value={agentForm.name}
-                    onChange={e => setAgentForm({...agentForm, name: e.target.value})}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Default Prometheus Scrape Port</label>
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    placeholder="e.g. 9185"
-                    value={agentForm.defaultPort}
-                    onChange={e => setAgentForm({...agentForm, defaultPort: e.target.value})}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Category</label>
-                  <select 
-                    className="form-input"
-                    value={agentForm.category}
-                    onChange={e => setAgentForm({...agentForm, category: e.target.value})}
-                  >
-                    <option value="Endpoint & Workstation">Endpoint & Workstation</option>
-                    <option value="Network Performance">Network Performance</option>
-                    <option value="Database & Storage">Database & Storage</option>
-                    <option value="Server & Infrastructure">Server & Infrastructure</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Prometheus Job Identifier</label>
-                  <input 
-                    type="text" 
-                    className="form-input" 
-                    placeholder="e.g. nitechspark_postgresql_agent"
-                    value={agentForm.job}
-                    onChange={e => setAgentForm({...agentForm, job: e.target.value})}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Description</label>
-                  <textarea 
-                    className="form-input" 
-                    rows={2}
-                    placeholder="Describe what this agent monitors..."
-                    value={agentForm.description}
-                    onChange={e => setAgentForm({...agentForm, description: e.target.value})}
-                  />
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowAddAgentModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Register Agent Module
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: CHANGE MASTER PASSWORD */}
-      {showPasswordModal && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{maxWidth: '460px'}}>
-            <div className="modal-header">
-              <h3 style={{fontSize: '1.2rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px'}}>
-                <KeyRound size={20} color="var(--accent-cyan)" /> Change Master Admin Password
-              </h3>
-              <button 
-                onClick={() => setShowPasswordModal(false)}
-                style={{background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', fontSize: '1.2rem'}}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handlePasswordChange}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">Current Master Password</label>
-                  <input 
-                    type="password" 
-                    className="form-input" 
-                    placeholder="Enter current password..."
-                    value={currentPwdInput}
-                    onChange={e => setCurrentPwdInput(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">New Master Password (min 6 chars)</label>
-                  <input 
-                    type="password" 
-                    className="form-input" 
-                    placeholder="Enter new password..."
-                    value={newPwdInput}
-                    onChange={e => setNewPwdInput(e.target.value)}
-                    required
-                  />
-                </div>
-
-                {pwdModalMsg.text && (
-                  <div style={{
-                    color: pwdModalMsg.isError ? '#f87171' : '#34d399', 
-                    fontSize: '0.85rem', 
-                    marginBottom: '10px',
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '6px'
-                  }}>
-                    {pwdModalMsg.isError ? <AlertTriangle size={15} /> : <Check size={15} />}
-                    {pwdModalMsg.text}
+                  <label className="form-label">Licensed NiteOps™ Modules</label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem', color: '#34d399', cursor: 'not-allowed' }}>
+                      <input type="checkbox" checked disabled />
+                      <span>NiteOps™ Core (Workstation & Remote Monitor — Always Included)</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem', color: '#60a5fa', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={licenseForm.enableDlpGuard}
+                        onChange={(e) => setLicenseForm((prev) => ({ ...prev, enableDlpGuard: e.target.checked }))}
+                      />
+                      <span>NiteOps™ DLP Guard (Clipboard, Web Blocker, USB, Screen Guard)</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem', color: '#a78bfa', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={licenseForm.enableNetPulse}
+                        onChange={(e) => setLicenseForm((prev) => ({ ...prev, enableNetPulse: e.target.checked }))}
+                      />
+                      <span>NiteOps™ NetPulse (Gateway Latency, Ping & Socket Telemetry)</span>
+                    </label>
                   </div>
-                )}
-              </div>
+                </div>
 
-              <div className="modal-footer">
-                <button 
-                  type="button" 
-                  className="btn btn-secondary" 
-                  onClick={() => setShowPasswordModal(false)}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isGenerating}
+                  style={{ width: '100%', justifyContent: 'center', padding: '12px' }}
                 >
-                  Cancel
+                  {isGenerating ? (
+                    <>
+                      <RefreshCw size={16} /> Signing RSA-4096 Payload...
+                    </>
+                  ) : (
+                    <>
+                      <Lock size={16} /> Generate & Sign License
+                    </>
+                  )}
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Save New Password
-                </button>
+              </form>
+            </div>
+
+            {/* Right Side: License Output (40%) */}
+            <div className="glass-panel">
+              <div className="section-header">
+                <h2 className="section-title"><FileJson size={18} color="#3b82f6" /> Signed License Artifact</h2>
               </div>
+
+              {!generatedLicense ? (
+                <div className="info-box" style={{ textAlign: 'center', padding: '36px 16px' }}>
+                  <KeyRound size={28} color="#00f5d4" style={{ marginBottom: '10px' }} />
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                    Ready to Sign
+                  </div>
+                  <div>
+                    Configure the client, date range, and modules on the left, then click Generate & Sign License.
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', fontSize: '0.8rem' }}>
+                    <span className="badge badge-active">✓ Signature Valid</span>
+                    <span className="text-mono" style={{ color: 'var(--text-muted)' }}>
+                      {generatedLicense.license_data.valid_days} days
+                    </span>
+                  </div>
+
+                  <div className="license-output" style={{ maxHeight: '300px', marginBottom: '14px' }}>
+                    {JSON.stringify(generatedLicense, null, 2)}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                    <button type="button" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleCopyLicense}>
+                      {isCopied ? <Check size={15} /> : <Copy size={15} />}
+                      {isCopied ? 'Copied!' : 'Copy JSON'}
+                    </button>
+                    <button type="button" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleDownloadLicense}>
+                      <Download size={15} /> Download .lic
+                    </button>
+                  </div>
+                  <button 
+                    type="button" 
+                    className="btn btn-primary" 
+                    style={{ 
+                      width: '100%', 
+                      justifyContent: 'center',
+                      background: 'linear-gradient(135deg, #00f5d4 0%, #00b4d8 100%)',
+                      color: '#041019',
+                      fontWeight: 700
+                    }} 
+                    onClick={async () => {
+                      try {
+                        const targetClient = clients.find((c) => c.id === generatedLicense.license_data.client_id) || {
+                          id: generatedLicense.license_data.client_id,
+                          name: generatedLicense.license_data.client_name,
+                          enabledModules: generatedLicense.license_data.modules,
+                          startDate: generatedLicense.license_data.issued_at_utc.split('T')[0],
+                          endDate: generatedLicense.license_data.expires_at_utc.split('T')[0],
+                          maxWorkstations: generatedLicense.license_data.max_endpoints
+                        };
+                        await downloadPreLicensedClientBundle(targetClient, showToast);
+                      } catch (err) {
+                        showToast(`Bundle error: ${err.message}`, true);
+                      }
+                    }}
+                  >
+                    <Download size={15} /> Download Pre-Licensed Installer (.zip)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Sub-tab 3: User Management & RBAC */}
+        {adminSubTab === 'users' && (
+          <UserManagementPanel />
+        )}
+
+        {/* Sub-tab 4: Deployments */}
+        {adminSubTab === 'deployments' && (
+          <div className="glass-panel">
+            <div className="section-header">
+              <h2 className="section-title"><Server size={18} color="#00f5d4" /> Client Infrastructure & LAN Deployments</h2>
+              <a
+                href="/NiteOps-Agent-Installer.zip"
+                download="NiteOps-Agent-Installer.zip"
+                className="btn btn-primary"
+                style={{ textDecoration: 'none' }}
+              >
+                <Download size={15} /> Download NiteOps™ Agent (.zip)
+              </a>
+            </div>
+
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Server IP</th>
+                    <th>Discovery</th>
+                    <th>Prometheus</th>
+                    <th>Grafana</th>
+                    <th>Network Type</th>
+                    <th>Installer URL</th>
+                    <th>Reachability Test</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clients.map((client) => {
+                    const test = testStatus[client.id];
+                    return (
+                      <tr key={client.id}>
+                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{client.name}</td>
+                        <td className="text-mono">{client.serverIp}</td>
+                        <td className="text-mono">:{client.discoveryPort}</td>
+                        <td className="text-mono">:{client.prometheusPort}</td>
+                        <td className="text-mono">:{client.grafanaPort}</td>
+                        <td>{client.networkType}</td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <code style={{ fontSize: '0.73rem', color: 'var(--cyan-primary)' }}>
+                              {client.installerUrl}
+                            </code>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '4px 7px' }}
+                              onClick={() => copyTextToClipboard(client.installerUrl, client.id)}
+                            >
+                              {copiedSnippet === client.id ? <Check size={12} /> : <Copy size={12} />}
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 10px', fontSize: '0.76rem' }}
+                              onClick={() => testServerReachability(client)}
+                              disabled={test?.loading}
+                            >
+                              <RefreshCw size={13} /> {test?.loading ? 'Testing...' : 'Test Reachability'}
+                            </button>
+                            {test && (
+                              <span
+                                style={{
+                                  fontSize: '0.72rem',
+                                  color: test.success ? '#34d399' : '#fbbf24'
+                                }}
+                              >
+                                {test.message}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(0, 245, 212, 0.05)', border: '1px solid rgba(0, 245, 212, 0.25)', borderRadius: '10px' }}>
+              <div style={{ fontWeight: 700, color: '#00f5d4', marginBottom: '6px', fontSize: '0.92rem' }}>
+                Cross-Platform Agent Deployment (Windows 7/10/11 · Linux · macOS)
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong>Windows 7 SP1+ / 10 / 11:</strong> Extract <code>NiteOps-Agent-Installer.zip</code> and run <code>install-agent.bat</code> (or run <code>NitechSpark.MonitoringAgent.exe</code>).<br />
+                <strong>Linux &amp; macOS (.NET 8):</strong> Run <code>bash deploy/cross-platform/install-linux-mac.sh</code> or execute <code>dotnet run -c Release -f net8.0</code> inside <code>src/NitechSpark.MonitoringAgent</code>.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Sub-tab 5: Module Catalog */}
+        {adminSubTab === 'module_catalog' && (
+          <div>
+            <div className="section-header">
+              <h2 className="section-title"><Boxes size={18} color="#00f5d4" /> NiteOps™ Agent Module Catalog</h2>
+              {isSuperAdmin && (
+                <button className="btn btn-primary" onClick={() => setShowAddAgentModal(true)}>
+                  <Plus size={16} /> Register Module
+                </button>
+              )}
+            </div>
+
+            <div className="module-grid">
+              {moduleCatalog.map((mod) => (
+                <div key={mod.id} className={`module-card ${mod.theme}`}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                    <span
+                      className={`badge ${
+                        mod.theme === 'green' ? 'badge-active' : mod.theme === 'blue' ? 'badge-info' : 'badge-violet'
+                      }`}
+                    >
+                      {mod.statusBadge}
+                    </span>
+                    <span className="text-mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      v{mod.version}
+                    </span>
+                  </div>
+
+                  <h3 style={{ margin: '6px 0 4px 0', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {mod.name}
+                  </h3>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '10px' }}>
+                    Job: <span className="text-mono">{mod.job}</span> · Port <span className="text-mono">:{mod.defaultPort}</span>
+                  </div>
+
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 12px 0' }}>
+                    {mod.description}
+                  </p>
+
+                  <ul className="feature-list" style={{ marginBottom: '16px' }}>
+                    {mod.features.map((feat, idx) => (
+                      <li key={idx}>{feat}</li>
+                    ))}
+                  </ul>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ width: '100%', justifyContent: 'center', fontSize: '0.78rem' }}
+                    onClick={() => copyIntegrationPrompt(mod)}
+                  >
+                    {copiedPromptId === mod.id ? <Check size={14} /> : <Terminal size={14} />}
+                    {copiedPromptId === mod.id ? 'Integration Spec Copied!' : 'Copy Integration Spec'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Sub-tab 6: Grafana Observability Hub */}
+        {adminSubTab === 'grafana_links' && (
+          <div>
+            <div className="section-header">
+              <h2 className="section-title"><BarChart3 size={18} color="#00f5d4" /> Observability Stack — Live Intelligence Links</h2>
+            </div>
+
+            <div className="info-box" style={{ marginBottom: '20px' }}>
+              Grafana and Prometheus run as an independent, dedicated stack. The NiteOps™ Portal deep-links to your dashboards and never replaces them.
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+              {[
+                {
+                  title: 'Grafana Main Dashboard',
+                  url: 'http://10.252.1.189:3000',
+                  desc: 'Main observability UI. Login and browse all dashboards.',
+                  icon: <BarChart3 size={22} color="#00f5d4" />
+                },
+                {
+                  title: 'Endpoint & Remote Session Dashboard',
+                  url: 'http://10.252.1.189:3000/d/partum_ultraviewer_monitor',
+                  desc: 'Windows idle, UltraViewer session, hardware telemetry.',
+                  icon: <Laptop size={22} color="#10b981" />
+                },
+                {
+                  title: 'Prometheus Targets',
+                  url: 'http://10.252.1.189:9090/targets',
+                  desc: 'Live scrape targets — Win7 (10.252.1.110:9182) + Win11 (10.252.1.221:9182)',
+                  icon: <Server size={22} color="#3b82f6" />
+                },
+                {
+                  title: 'Prometheus Query Explorer',
+                  url: 'http://10.252.1.189:9090',
+                  desc: 'Raw PromQL query interface.',
+                  icon: <Network size={22} color="#8b5cf6" />
+                }
+              ].map((link) => (
+                <div key={link.url} className="grafana-link-card">
+                  <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+                    <div style={{ marginTop: '2px' }}>{link.icon}</div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>{link.title}</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>{link.desc}</div>
+                      <div className="text-mono" style={{ fontSize: '0.73rem', color: 'var(--cyan-primary)' }}>{link.url}</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ flexShrink: 0 }}
+                    onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}
+                  >
+                    Open <ExternalLink size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="info-box">
+              <strong>Grafana Dashboard JSON:</strong>{' '}
+              <code className="text-mono" style={{ color: 'var(--cyan-primary)' }}>deploy/grafana/dashboard.json</code> — Import this file into any Grafana instance to restore the full NiteOps™ dashboard.
+            </div>
+          </div>
+        )}
+      </div>
+    )}
+  </main>
+
+      {/* Footer */}
+      <footer
+        style={{
+          padding: '16px 24px',
+          textAlign: 'center',
+          fontSize: '0.75rem',
+          color: 'var(--text-muted)',
+          borderTop: '1px solid var(--border-subtle)'
+        }}
+      >
+        © 2026 NSK Groups · NitechSpark Division · NiteOps™ Enterprise · All Rights Reserved
+      </footer>
+
+      {/* ===================================================================== */}
+      {/* MODALS                                                                */}
+      {/* ===================================================================== */}
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="modal-overlay" onClick={() => setShowPasswordModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Change Super Admin Password</h3>
+              <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setShowPasswordModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handlePasswordChange}>
+              <div className="form-group">
+                <label className="form-label">Current Master Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={currentPwdInput}
+                  onChange={(e) => setCurrentPwdInput(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">New Master Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={newPwdInput}
+                  onChange={(e) => setNewPwdInput(e.target.value)}
+                  required
+                />
+              </div>
+              {pwdModalMsg.text && (
+                <div style={{ fontSize: '0.82rem', marginBottom: '14px', color: pwdModalMsg.isError ? '#f87171' : '#34d399' }}>
+                  {pwdModalMsg.text}
+                </div>
+              )}
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
+                Update Password
+              </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* MODAL: SECURITY & PRIVACY AUDIT GUARANTEE */}
+      {/* Zero-Leak Privacy Modal */}
       {showPrivacyModal && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{maxWidth: '680px'}}>
+        <div className="modal-overlay" onClick={() => setShowPrivacyModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 style={{fontSize: '1.2rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', color: '#34d399'}}>
-                <ShieldCheck size={22} /> Security & Privacy Compliance Architecture
-              </h3>
-              <button 
-                onClick={() => setShowPrivacyModal(false)}
-                style={{background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', fontSize: '1.2rem'}}
-              >
-                ✕
+              <h3 className="modal-title">NiteOps™ Zero-Leak Architecture</h3>
+              <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setShowPrivacyModal(false)}>
+                <X size={16} />
               </button>
             </div>
-
-            <div className="modal-body" style={{lineHeight: '1.6'}}>
-              <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
-                <div style={{background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)', padding: '16px', borderRadius: '10px'}}>
-                  <h4 style={{fontSize: '0.95rem', fontWeight: 700, color: '#34d399', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px'}}>
-                    <EyeOff size={16} /> Client Privacy Guarantee
-                  </h4>
-                  <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px'}}>
-                    Designed for IT Managers to inspect server/desktop reliability without violating employee privacy:
-                  </p>
-                  <ul style={{fontSize: '0.78rem', color: 'var(--text-muted)', paddingLeft: '16px', lineHeight: '1.7'}}>
-                    <li><b>NO Screen Recording:</b> Does not capture screenshots, window contents, or display pixels.</li>
-                    <li><b>NO Keystroke Logging:</b> Uses standard Win32 <code>GetLastInputInfo</code> timestamp only without recording keys or passwords.</li>
-                    <li><b>NO File Scanning:</b> Never accesses employee emails, browser history, or confidential docs.</li>
-                  </ul>
-                </div>
-
-                <div style={{background: 'rgba(6, 182, 212, 0.08)', border: '1px solid rgba(6, 182, 212, 0.25)', padding: '16px', borderRadius: '10px'}}>
-                  <h4 style={{fontSize: '0.95rem', fontWeight: 700, color: '#38bdf8', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px'}}>
-                    <Lock size={16} /> Vendor Cryptographic Lock
-                  </h4>
-                  <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px'}}>
-                    Protects your software against unauthorized reuse or license extension across client servers:
-                  </p>
-                  <ul style={{fontSize: '0.78rem', color: 'var(--text-muted)', paddingLeft: '16px', lineHeight: '1.7'}}>
-                    <li><b>RSA-4096 Digital Signatures:</b> Every <code>.lic</code> file is cryptographically signed with your private key.</li>
-                    <li><b>Tamper-Proof:</b> Any manual editing of dates instantly breaks the digital signature.</li>
-                    <li><b>Auto-Expiry:</b> Automatically halts scrape responses when the 1-year contract concludes.</li>
-                  </ul>
-                </div>
-              </div>
+            <div className="info-box" style={{ marginBottom: '16px' }}>
+              All endpoint telemetry, DLP enforcement, and license verification occur strictly inside the client's local LAN. No screenshots, keystrokes, or clipboard contents are ever transmitted outside the enterprise perimeter.
             </div>
-
-            <div className="modal-footer">
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
-                onClick={() => setShowPrivacyModal(false)}
-              >
-                Close Guarantee
-              </button>
-            </div>
+            <ul className="feature-list">
+              <li>Air-Gapped LAN Operation Supported</li>
+              <li>Offline RSA-4096 Cryptographic License Verification</li>
+              <li>Local Prometheus & Grafana Stack Ownership</li>
+              <li>Zero Cloud Telemetry Dependency</li>
+            </ul>
           </div>
         </div>
       )}
 
+      {/* Onboard New Client Modal */}
+      {showOnboardModal && (
+        <div className="modal-overlay" onClick={() => setShowOnboardModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Onboard New Client Tenant</h3>
+              <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setShowOnboardModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleOnboardSubmit}>
+              <div className="form-group">
+                <label className="form-label">Organization Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Acme Corp"
+                  value={onboardForm.clientName}
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    const suggested = name
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9]+/g, '-')
+                      .replace(/^-|-$/g, '');
+                    setOnboardForm((prev) => ({
+                      ...prev,
+                      clientName: name,
+                      clientCode: suggested ? `${suggested}-001` : ''
+                    }));
+                  }}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">Client Code</label>
+                  <input
+                    type="text"
+                    className="form-input text-mono"
+                    value={onboardForm.clientCode}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, clientCode: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Client Portal Password</label>
+                  <input
+                    type="text"
+                    className="form-input text-mono"
+                    value={onboardForm.clientPassword}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, clientPassword: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">LAN Server IP</label>
+                  <input
+                    type="text"
+                    className="form-input text-mono"
+                    value={onboardForm.serverIp}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, serverIp: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Max Endpoints</label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="form-input"
+                    value={onboardForm.maxWorkstations}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, maxWorkstations: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">Start Date</label>
+                  <input
+                    type="date"
+                    className="form-input text-mono"
+                    value={onboardForm.startDate}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, startDate: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">End Date</label>
+                  <input
+                    type="date"
+                    className="form-input text-mono"
+                    value={onboardForm.endDate}
+                    onChange={(e) => setOnboardForm((prev) => ({ ...prev, endDate: e.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Enabled Modules</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#34d399' }}>
+                    <input type="checkbox" checked disabled /> NiteOps™ Core
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#60a5fa' }}>
+                    <input
+                      type="checkbox"
+                      checked={onboardForm.enableDlpGuard}
+                      onChange={(e) => setOnboardForm((prev) => ({ ...prev, enableDlpGuard: e.target.checked }))}
+                    />
+                    NiteOps™ DLP Guard
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#a78bfa' }}>
+                    <input
+                      type="checkbox"
+                      checked={onboardForm.enableNetPulse}
+                      onChange={(e) => setOnboardForm((prev) => ({ ...prev, enableNetPulse: e.target.checked }))}
+                    />
+                    NiteOps™ NetPulse
+                  </label>
+                </div>
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
+                <Plus size={16} /> Register Client Tenant
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Agent Module Modal */}
+      {showAddAgentModal && (
+        <div className="modal-overlay" onClick={() => setShowAddAgentModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Register Custom NiteOps™ Module</h3>
+              <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setShowAddAgentModal(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleAddAgentSubmit}>
+              <div className="form-group">
+                <label className="form-label">Module Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. NiteOps Linux Sentinel"
+                  value={agentForm.name}
+                  onChange={(e) => setAgentForm((prev) => ({ ...prev, name: e.target.value }))}
+                  required
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">Exporter Port</label>
+                  <input
+                    type="number"
+                    className="form-input text-mono"
+                    value={agentForm.defaultPort}
+                    onChange={(e) => setAgentForm((prev) => ({ ...prev, defaultPort: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Prometheus Job Name</label>
+                  <input
+                    type="text"
+                    className="form-input text-mono"
+                    placeholder="sparklock_custom"
+                    value={agentForm.job}
+                    onChange={(e) => setAgentForm((prev) => ({ ...prev, job: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Description</label>
+                <textarea
+                  className="form-input"
+                  rows={2}
+                  value={agentForm.description}
+                  onChange={(e) => setAgentForm((prev) => ({ ...prev, description: e.target.value }))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Features (one per line)</label>
+                <textarea
+                  className="form-input"
+                  rows={3}
+                  placeholder="Feature 1&#10;Feature 2"
+                  value={agentForm.features}
+                  onChange={(e) => setAgentForm((prev) => ({ ...prev, features: e.target.value }))}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
+                <Plus size={16} /> Add Module to Catalog
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

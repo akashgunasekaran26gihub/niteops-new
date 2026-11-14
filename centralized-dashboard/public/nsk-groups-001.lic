@@ -1,0 +1,33 @@
+{
+  "_notice": "DO NOT MODIFY THIS FILE. Any modification invalidates cryptographic signature.",
+  "license_data": {
+    "product": "SentriGrid™ Enterprise",
+    "vendor": "NSK Groups — NitechSpark Division",
+    "license_tier": "enterprise",
+    "client_name": "NSK Groups",
+    "client_id": "NSK-GROUPS-001",
+    "issued_at_utc": "2026-11-12T00:00:00Z",
+    "expires_at_utc": "2027-11-12T23:59:59Z",
+    "valid_days": 365,
+    "max_endpoints": 100,
+    "modules": [
+      "sparklock_core",
+      "sparklock_dlp_guard",
+      "sparklock_netpulse"
+    ],
+    "features": [
+      "endpoint_idle_monitoring",
+      "ultraviewer_session_tracking",
+      "hardware_telemetry",
+      "prometheus_http_service_discovery",
+      "remote_clipboard_lockdown",
+      "corporate_wallpaper_policy",
+      "usb_peripheral_restriction",
+      "screen_capture_protection",
+      "icmp_tcp_ping_latency",
+      "packet_loss_jitter_tracking",
+      "interface_throughput_telemetry"
+    ]
+  },
+  "signature_base64": "b4HcScyrW3sjcw0Lo92KMhVsWsGMejBZlCeB1kNpM8NgbmSnoOfvGUsUzIrNcccyN73HguW/LjksyOv2N1L+YeDNGONlfYQVRjXz8ZJqPeAEzZvxpqTkk7wF61P2vpPzvAVZdJU/FlinfM9eNn5si0h6sWeIzBdXX2geY8fXTcMWo+8vSCpaUaho5H6EfqccyH/locm2qrMFCEl+EmXSKKEcPPn6v7Oh3Lp3ZT5ya4bxMKgak5bDtNVXV52XO3Wi/TyGPsV9sJbcwnoeX7ap0uUEtW+N5KS3L33lYiSTRH97+5Ukyy/WF50TboiPSPCZ9n1+p1dZ3vhIuSogaTWaTahBVyNEwrrMPRX0Qr2ejyJt0IEVoT3tW/0s6z2gzeSo+JJpmvV9AMx/HM+r5ZakpbmQHUxHfek59iol5LVi4Zp8rzoEolTcjIgiWgfFreS5KgZlTF7XjfV21OcTklyeoLJ9944TqUUOHOWdQCEFAm7k9VJpRhZR23Q8RafGc9riN6eENBSz/ryiPIaYtrtmTrGpbEvINQ1ZcTnoZvTx9L0I3Mvi/znnGKM+2Y0wD30gZjtI5zdxe+q7S4rl0+b6Kw3afNS96MVg5QrcaKugiVP1Z4aPeE4jPruG9ZZMG+FxV9d46rK+F83gg01J2ufMXpA6xbqiHhPoOWVLj8XbZ54="
+}

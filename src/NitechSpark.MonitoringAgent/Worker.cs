@@ -17,8 +17,12 @@ public class Worker : BackgroundService
     private readonly IUltraViewerSensor _ultraViewerSensor;
     private readonly IIdleSensor _idleSensor;
     private readonly AlertLogicEvaluator _alertEvaluator;
+    private readonly LicenseValidator _licenseValidator;
+    private readonly DlpGuardService _dlpGuardService;
+    private readonly NetPulseService _netPulseService;
     private readonly PrometheusMetricsRegistry _metricsRegistry;
     private readonly PrometheusHttpServer _httpServer;
+    private bool _isRemoteSessionActive;
 
     public Worker(
         ILogger<Worker> logger,
@@ -26,6 +30,9 @@ public class Worker : BackgroundService
         IUltraViewerSensor ultraViewerSensor,
         IIdleSensor idleSensor,
         AlertLogicEvaluator alertEvaluator,
+        LicenseValidator licenseValidator,
+        DlpGuardService dlpGuardService,
+        NetPulseService netPulseService,
         PrometheusMetricsRegistry metricsRegistry,
         PrometheusHttpServer httpServer)
     {
@@ -34,6 +41,9 @@ public class Worker : BackgroundService
         _ultraViewerSensor = ultraViewerSensor;
         _idleSensor = idleSensor;
         _alertEvaluator = alertEvaluator;
+        _licenseValidator = licenseValidator;
+        _dlpGuardService = dlpGuardService;
+        _netPulseService = netPulseService;
         _metricsRegistry = metricsRegistry;
         _httpServer = httpServer;
     }
@@ -58,6 +68,7 @@ public class Worker : BackgroundService
             try
             {
                 CollectTelemetryCycle();
+                await CollectPhase2ModulesAsync(stoppingToken);
             }
             catch (Exception ex)
             {
@@ -80,6 +91,7 @@ public class Worker : BackgroundService
     {
         // 1. Evaluate UltraViewer Session State
         var uvState = _ultraViewerSensor.EvaluateSessionState();
+        _isRemoteSessionActive = uvState.SessionState == RemoteSessionState.Active;
 
         // 2. Evaluate Endpoint Idle Duration
         var idleState = _idleSensor.GetSystemIdleDuration();
@@ -109,17 +121,69 @@ public class Worker : BackgroundService
             alertResult.IsFiring);
     }
 
+    private async Task CollectPhase2ModulesAsync(CancellationToken ct)
+    {
+        var license = _licenseValidator.GetStatus();
+        _metricsRegistry.LicenseValid = license.IsValid ? 1.0 : 0.0;
+        _metricsRegistry.LicenseDaysRemaining = license.DaysRemaining;
+
+        // Module 2: SparkLock DLP Guard (isolated so Module 1 is never affected)
+        try
+        {
+            // Ensure interactive User Session Guard is running for Session 1 real-time clipboard & UI lockdown
+            UserSessionLauncher.EnsureSessionGuardRunning(_logger);
+
+            bool dlpLicensed = license.IsValid && license.EnabledModules.Contains("sparklock_dlp_guard");
+            var dlp = _dlpGuardService.Evaluate(dlpLicensed, _isRemoteSessionActive);
+            _metricsRegistry.DlpEnabled = dlp.Enabled ? 1.0 : 0.0;
+            _metricsRegistry.DlpRemoteAppActive = dlp.RemoteAppDetected ? 1.0 : 0.0;
+            _metricsRegistry.DlpClipboardLockdownActive = dlp.ClipboardLockdownActive ? 1.0 : 0.0;
+            _metricsRegistry.DlpClipboardClearedTotal = dlp.ClipboardClearedTotal;
+            _metricsRegistry.DlpFileTransferBlockedTotal = dlp.FileTransferBlockedTotal;
+            _metricsRegistry.DlpWallpaperEnforced = dlp.WallpaperEnforced ? 1.0 : 0.0;
+            _metricsRegistry.DlpUsbBlocked = dlp.UsbStorageBlocked ? 1.0 : 0.0;
+            _metricsRegistry.DlpScreenCaptureDetected = dlp.ScreenCaptureDetected ? 1.0 : 0.0;
+            _metricsRegistry.DlpProcessViolationsTotal = dlp.ProcessViolationsTotal;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "DLP Guard cycle encountered a non-fatal error.");
+        }
+
+        // Module 3: SparkLock NetPulse (isolated so Module 1 is never affected)
+        try
+        {
+            bool netPulseLicensed = license.IsValid && license.EnabledModules.Contains("sparklock_netpulse");
+            var np = await _netPulseService.EvaluateAsync(netPulseLicensed, ct);
+            _metricsRegistry.NetPulseEnabled = np.Enabled ? 1.0 : 0.0;
+            _metricsRegistry.NetPulseGatewayLatencyMs = np.GatewayLatencyMs;
+            _metricsRegistry.NetPulseTargetLatencyMs = np.TargetLatencyMs;
+            _metricsRegistry.NetPulsePacketLossPercent = np.PacketLossPercent;
+            _metricsRegistry.NetPulseTcpProbeLatencyMs = np.TcpProbeLatencyMs;
+            _metricsRegistry.NetPulseRxBytesPerSec = np.RxBytesPerSec;
+            _metricsRegistry.NetPulseTxBytesPerSec = np.TxBytesPerSec;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "NetPulse cycle encountered a non-fatal error.");
+        }
+    }
+
     private void UpdateSystemMetrics()
     {
         try
         {
             // System Memory
+#if NETCOREAPP
             var gcMemory = GC.GetGCMemoryInfo();
             if (gcMemory.TotalAvailableMemoryBytes > 0)
             {
                 _metricsRegistry.SystemMemoryAvailableBytes = gcMemory.TotalAvailableMemoryBytes;
                 _metricsRegistry.SystemMemoryUsedBytes = GC.GetTotalMemory(false);
             }
+#else
+            _metricsRegistry.SystemMemoryUsedBytes = GC.GetTotalMemory(false);
+#endif
 
             // System Drive Disk Space
             var sysDrive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");

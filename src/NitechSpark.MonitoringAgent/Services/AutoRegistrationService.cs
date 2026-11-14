@@ -118,9 +118,11 @@ public class AutoRegistrationService : BackgroundService
             return false;
         }
 
-        var hostName = string.IsNullOrWhiteSpace(_options.HostIdentifier)
-            ? Environment.MachineName
-            : _options.HostIdentifier;
+        var hostName = !string.IsNullOrWhiteSpace(_options.HostIdentifier)
+            ? _options.HostIdentifier
+            : (!string.IsNullOrWhiteSpace(Environment.MachineName) 
+                ? Environment.MachineName 
+                : Environment.GetEnvironmentVariable("COMPUTERNAME") ?? "WORKSTATION");
 
         var payload = new RegistrationPayload
         {

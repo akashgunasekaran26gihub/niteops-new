@@ -84,4 +84,67 @@ public class AgentOptions
     /// Interval in seconds between periodic registration heartbeats. Default: 60 seconds.
     /// </summary>
     public int HeartbeatIntervalSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// Path to SparkLock RSA-signed license file (.lic). Default: "license.lic"
+    /// </summary>
+    public string LicenseFilePath { get; set; } = "license.lic";
+
+    /// <summary>
+    /// Enables centralized one-click or scheduled agent self-updates.
+    /// </summary>
+    public bool AutoUpdateEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Optional URL to poll for centralized update manifest JSON.
+    /// </summary>
+    public string UpdateManifestUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Module 2: SparkLock DLP Guard configuration.
+    /// </summary>
+    public DlpGuardOptions DlpGuard { get; set; } = new();
+
+    /// <summary>
+    /// Module 3: SparkLock NetPulse configuration.
+    /// </summary>
+    public NetPulseOptions NetPulse { get; set; } = new();
+}
+
+public class DlpGuardOptions
+{
+    public bool Enabled { get; set; } = true;
+    public bool BlockClipboardDuringRemoteSession { get; set; } = true;
+    public bool BlockRemoteFileTransfer { get; set; } = true;
+    public bool EnforceCorporateWallpaper { get; set; } = false;
+    public string CorporateWallpaperPath { get; set; } = string.Empty;
+    public bool BlockUsbMassStorage { get; set; } = false;
+    public bool MonitorScreenCaptureTools { get; set; } = true;
+    public bool EnforceProcessBlacklist { get; set; } = false;
+    public List<string> BlacklistedProcesses { get; set; } = new();
+    public bool BlockWebDomains { get; set; } = false;
+    public List<string> BlockedWebDomains { get; set; } = new()
+    {
+        "facebook.com",
+        "instagram.com",
+        "tiktok.com",
+        "reddit.com",
+        "twitter.com",
+        "x.com"
+    };
+    public List<string> RemoteDesktopProcesses { get; set; } = new()
+    {
+        "UltraViewer_Desktop",
+        "UltraViewer_Service",
+        "AnyDesk",
+        "TeamViewer"
+    };
+}
+
+public class NetPulseOptions
+{
+    public bool Enabled { get; set; } = true;
+    public List<string> PingTargets { get; set; } = new() { "8.8.8.8" };
+    public int PingTimeoutMs { get; set; } = 1500;
+    public List<string> TcpProbeTargets { get; set; } = new();
 }
