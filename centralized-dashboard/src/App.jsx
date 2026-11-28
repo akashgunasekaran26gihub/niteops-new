@@ -44,6 +44,8 @@ import SecurityOperationsModule from './components/modules/SecurityOperationsMod
 import FleetManagementModule from './components/modules/FleetManagementModule';
 import GovernanceModule from './components/modules/GovernanceModule';
 import ObservabilityModule from './components/modules/ObservabilityModule';
+import ServiceDeskObservabilityModule from './components/modules/ServiceDeskObservabilityModule';
+import EndpointObservabilityModule from './components/modules/EndpointObservabilityModule';
 import SystemSettingsModule from './components/modules/SystemSettingsModule';
 import LiveFleetDlpPanel from './components/LiveFleetDlpPanel';
 import { signLicense, downloadLicenseFile, downloadPreLicensedClientBundle } from './services/cryptoService';
@@ -1247,7 +1249,29 @@ Required Integration Tasks:
         />
       )}
 
-      {/* 11. OBSERVABILITY: GRAFANA */}
+      {/* 11. OBSERVABILITY: SERVICE DESK (PHASE 3) */}
+      {activeRoute === 'service_desk_observability' && (
+        <ServiceDeskObservabilityModule
+          subView="overview"
+          role={role}
+          selectedOrgId={selectedOrgId}
+          clients={clients}
+          onSelectOrg={setSelectedOrgId}
+        />
+      )}
+
+      {/* 12. OBSERVABILITY: ENDPOINT & DEPLOYMENT (PHASE 4) */}
+      {activeRoute === 'endpoint_observability' && (
+        <EndpointObservabilityModule
+          subView="overview"
+          role={role}
+          selectedOrgId={selectedOrgId}
+          clients={clients}
+          onSelectOrg={setSelectedOrgId}
+        />
+      )}
+
+      {/* 12. OBSERVABILITY: GRAFANA */}
       {activeRoute === 'observability_grafana' && (
         <ObservabilityModule subView="grafana" />
       )}

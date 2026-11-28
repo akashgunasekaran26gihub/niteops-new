@@ -117,6 +117,18 @@ export default function Sidebar({
       title: 'OBSERVABILITY',
       items: [
         {
+          id: 'service_desk_observability',
+          label: 'Service Desk Analytics',
+          icon: BarChart3,
+          badge: 'Phase 3'
+        },
+        {
+          id: 'endpoint_observability',
+          label: 'Endpoint & Deployment',
+          icon: Laptop,
+          badge: 'Phase 4'
+        },
+        {
           id: 'observability_grafana',
           label: 'Grafana Dashboards',
           icon: BarChart3,
